@@ -1,0 +1,354 @@
+# Loyalty Box — Component Spec
+
+Dec 8, 2026 · @Jess Rodier
+
+(Originally "Pencil Drop Box". Renamed to Loyalty Box; see the Decisions log at the end for everything decided during the build.)
+
+## Overview
+
+Build a self-contained browser component: a 500 × 500 px box that objects drop into from the center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 10 × 3 px pencil is the default, and the demo settings drop pencils and 5 × 5 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+
+The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
+
+**Core goals**
+
+- Objects look and move like rigid bodies: they rotate, roll, slide off each other, and heap into a mound, not a tower.
+- Any number of SVG types, split evenly across the count and alternating as they fall.
+- Each object reaches the floor 1 s after it spawns in an empty box (configurable).
+- Small counts finish in about 2 s; large counts take longer but never past `maxDurationMs` (10 s).
+- The cursor knocks falling objects aside; objects that have already landed ignore it.
+- Stays smooth (target 60 fps, floor of 30 fps) at 4,000 objects on a mid-range laptop.
+- Every number comes from JSON or `config.js` defaults, never hard-coded.
+
+## Tech stack and file structure
+
+Plain HTML + ES modules, Canvas 2D for drawing, and **Rapier 2D** (WASM) for physics. Rapier is chosen over Matter.js because it handles thousands of rigid bodies with sleeping and continuous collision detection; Matter.js gets sluggish past roughly 1,000 bodies.
+
+- Load Rapier from a CDN as an ES module: `@dimforge/rapier2d-compat` (the `-compat` build inlines the WASM, so no bundler is needed). Pinned to **0.21.0** from `https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.21.0/dist/rapier.mjs`, loaded with a dynamic `import()` so a CDN failure can show an inline error.
+- No framework, no build step, no TypeScript.
+
+```
+loyalty-box/
+  index.html        # box container, replay button, count label
+  style.css
+  config.js         # DEFAULTS for every key + validate()
+  main.js           # loads JSON, wires physics + renderer, runs the loop
+  physics.js        # Rapier world, walls, spawning, stepping, sleep checks
+  renderer.js       # canvas setup, draws every body each frame
+  sprites.js        # loads each SVG and rasterizes it to an offscreen canvas
+  assets/
+    pencil.svg      # default object (10 × 3) so the demo works with no images set
+    smiley.svg      # 5 × 5 smiley face, used by the demo settings
+  data/settings.json
+  SPEC.md           # this file
+  CLAUDE.md         # working notes for Claude
+  .claude/launch.json  # local dev server (npx serve on port 5173)
+```
+
+**Run flow**
+
+1. `main.js` fetches `data/settings.json`, merges it over the defaults, and validates it.
+2. `sprites.js` loads every SVG in `images` in parallel and rasterizes each at its size; types that fail to load are dropped with a warning.
+3. Rapier initializes; `physics.js` builds the floor and two side walls (open top).
+4. A `requestAnimationFrame` loop spawns objects on schedule, steps physics at a fixed 1/60 s, and draws.
+5. When every object has spawned and all bodies are asleep or frozen (or `settleTimeoutMs` has passed since the last spawn), the loop stops.
+
+## JSON settings
+
+The JSON file is the settings object. Only `count` is required; any other key overrides the matching default in `config.js`.
+
+```json
+{
+  "count": 500,
+  "boxWidth": 500,
+  "boxHeight": 500,
+  "images": ["assets/pencil.svg", "assets/smiley.svg"],
+  "imageSizes": [[10, 3], [5, 5]],
+  "depthLayers": 3,
+  "spawnY": 0.5,
+  "spawnSpread": 20,
+  "fallTimeMs": 1000,
+  "minDurationMs": 2000,
+  "maxDurationMs": 10000,
+  "msPerSqrtPencil": 300,
+  "interactive": true,
+  "cursorRadius": 10,
+  "friction": 0.5,
+  "restitution": 0.2
+}
+```
+
+This is the shipped `data/settings.json`. `seed` is left out so each page load is a fresh random drop; add `"seed": 42` (any integer) to make every load identical.
+
+| Key | Default | Rule |
+| --- | --- | --- |
+| `count` | required | Total objects across all images. Floor decimals; below 0 → 0; above 4,000 → 4,000 with a warning. Missing or non-numeric → inline error |
+| `boxWidth` / `boxHeight` | 500 / 500 px | 100–2,000 |
+| `images` | `["assets/pencil.svg"]` | Array of SVG URLs, relative or absolute; 1–10 entries (extras dropped with a warning; empty → default) |
+| `imageSizes` | `[[10, 3]]` | One `[width, height]` in px per image, same order as `images`; each side 2–80 |
+| `depthLayers` | 3 | 1–8 hidden depth slots objects can sit side by side in; 1 = flat 2D |
+| `spawnY` | 0.5 | Spawn height as a fraction of box height from the top; 0.5 = halfway down. 0–0.95 |
+| `spawnSpread` | 20 px | Max random offset left or right of center at spawn. 0–1,000 |
+| `fallTimeMs` | 1000 | Spawn to first floor impact in an empty box. 100–10,000 |
+| `minDurationMs` | 2000 | Shortest total drop time. 0–60,000 |
+| `maxDurationMs` | 10000 | Longest total drop time. 0–60,000; raised to `minDurationMs` if below it |
+| `msPerSqrtPencil` | 300 | Pacing curve strength (see Spawn pacing). 0–10,000 |
+| `spawnDurationMs` | none | If set, skips the formula and uses this exact total. 0–60,000 |
+| `interactive` | true | Cursor deflects falling objects |
+| `cursorRadius` | 10 px | Size of the invisible bumper around the pointer. 1–200 |
+| `friction` / `restitution` | 0.5 / 0.2 | Lower friction = flatter, wider mound. 0–5 / 0–1 |
+| `linearDamping` / `angularDamping` | 0.05 / 0.3 | 0–10 each |
+| `seed` | random | Same seed = identical replay. Integer 0–4,294,967,295; the seed in use is logged to the console and shown in `?debug` |
+
+**Advanced keys** (in `config.js`, overridable from JSON, not range-checked)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `pxPerMeter` | 20 | Physics scale |
+| `ccd` | true | Continuous collision detection while falling (switched off per body once it lands) |
+| `solverIterations` | 4 | Rapier solver iterations |
+| `stepHz` / `maxSubsteps` / `maxFrameMs` | 60 / 4 / 100 | Fixed step rate, substep cap per frame, frame-delta clamp |
+| `spawnJitter` | 0.3 | ±30% on each spawn interval |
+| `spawnSpin` / `spawnPush` | 3 rad/s / 30 px/s | Max random spin and sideways push at spawn |
+| `spawnClearance` | 20 px | Gap kept between the pile top and the spawn line |
+| `wallOverhang` / `wallThickness` | 200 / 50 px | Side walls rise this far above the box; wall/floor thickness |
+| `cornerRadius` | 0.25 | Collider corner radius as a fraction of the object's short side |
+| `packingFactor` | 0.6 | Used in the capacity estimate |
+| `landedSpeed` | 15 px/s | A falling object slower than this (after 0.25 s) counts as landed |
+| `freezeAfterMs` / `freezeSpeed` / `freezeSpin` | see config.js | A landed object below both speeds for this long becomes a fixed body (0 = never). See Performance |
+| `settleTimeoutMs` | 8000 | Stop the loop this long after the last spawn even if some bodies are still awake |
+| `maxImages` / `minSide` / `maxSide` | 10 / 2 / 80 | Limits for `images` and `imageSizes` |
+
+**How images split the count**
+
+- Each image type gets `floor(count ÷ n)` objects. The leftover (count mod n) goes one each to randomly chosen types, using the seeded RNG.
+- Example: 250 across 3 images → 83 / 83 / 83, plus 1 extra to a random type.
+- Spawn order alternates through the types round-robin (A, B, C, A, B, C…), skipping any type that has run out.
+- `imageSizes` shorter than `images` (or an invalid entry): missing entries fall back to `[10, 3]` with a warning. Extra entries are ignored.
+- The split happens over the types that actually loaded (failed images are dropped first).
+
+**Validation**
+
+- Out-of-range values clamp to the range and log one console warning each. Non-numeric values fall back to the default with a warning.
+- Missing or malformed JSON: show an inline error message inside the box, no crash.
+- Expose `window.loyaltyBox.load(settings)` so the same object can be passed in directly instead of fetched, and `window.loyaltyBox.replay(newSeed)` (same as the Replay button).
+
+## Physics and animation
+
+Gravity is derived from the fall time, so changing `fallTimeMs` alone retimes the whole drop. Each object is a rigid rounded rectangle sized from its `imageSizes` entry, colliding with the walls, floor, and other objects. For non-rectangular SVGs the collider is the bounding box, which is close enough at these sizes.
+
+**Gravity from fall time**
+
+```latex
+g = \frac{2h}{t^2}
+```
+
+h is the distance from the spawn line to the floor: boxHeight × (1 − spawnY). With the defaults, h = 250 px and t = 1 s, so g = 500 px/s². Rapier works in meters and is tuned for objects of roughly 0.1–10 m, so use 20 px = 1 m (a 10 px pencil is 0.5 m; g = 25 m/s²). Convert only at the physics boundary: everything outside `physics.js` (and the renderer reading positions) is pixels. The y axis points down, like the canvas.
+
+Measured: with `count: 1` the first floor contact comes 1,017 ms after spawn.
+
+**Body properties (starting values, tune by eye)**
+
+| Property | Value | Why |
+| --- | --- | --- |
+| Restitution (bounce) | 0.2 (JSON) | A small hop on impact, not a rubber ball |
+| Friction | 0.5 (JSON) | Sets the mound's slope: higher = steeper, lower = flatter |
+| Linear damping | 0.05 | Calms jitter in big piles |
+| Angular damping | 0.3 | Stops endless spinning |
+| CCD | on while falling | Small, fast bodies otherwise tunnel through the floor; switched off once a body lands (`ccd`) |
+| Collider | rounded rectangle | `roundCuboid` with corner radius = 25% of the short side (`cornerRadius`) |
+| Sleeping | on | Settled pencils cost nearly nothing |
+| Freezing | on | Landed objects that stay still for 400 ms become fixed bodies (see Performance) |
+
+**Loop**
+
+- Fixed physics step of 1/60 s with an accumulator; cap at 4 substeps per frame.
+- Clamp frame delta to 100 ms so a backgrounded tab does not explode the sim on return.
+- Time the sim can't catch up on (after hitting the substep cap) is dropped, so a slow machine plays the drop in slow motion instead of spiraling.
+- Spawning runs inside the fixed physics step on sim time (not frame time), so the same seed always replays the same drop regardless of frame rate.
+
+## Depth layers
+
+The box behaves as if it has a little depth, so up to `depthLayers` pencils (default 3) can share the same spot side by side front-to-back, but it is drawn flat. Think of it as three panes of glass stacked tight: each pane has its own pile, and you look straight through all of them at once.
+
+- Physics stays 2D in Rapier. Each pencil gets a random layer 0 to `depthLayers` − 1 at spawn.
+- Pencils collide only with pencils in their own layer, via Rapier collision groups. Every pencil still hits the floor, walls, and cursor.
+- Result: piles overlap and interleave visually, so pencils look like they rest partly on and between each other instead of forming one flat 2D stack.
+- Draw order is back layer first, front layer last, so overlaps read correctly. No size change, blur, or shading by layer; it must look flat.
+- Capacity multiplies by the layer count. At 10 × 3 px with 3 layers the box holds roughly 15,000, so 4,000 fit with room to spare.
+- `depthLayers: 1` gives a pure 2D pile.
+
+**Collision group bits**
+
+| Body | Membership | Collides with |
+| --- | --- | --- |
+| Walls and floor | `WALL` | everything (`0xFFFF`) |
+| Pencil, layer n, falling | `LAYER_n` + `FALLING` | `LAYER_n`, `WALL`, `CURSOR` |
+| Pencil, layer n, landed | `LAYER_n` + `LANDED` | `LAYER_n`, `WALL` |
+| Cursor | `CURSOR` | `FALLING` |
+
+On top of these collision groups, **solver groups** stop falling objects from pushing each other: a falling object only gets contact forces from walls, landed objects and the cursor. Falling-vs-falling contacts are still reported (and ignored), so the dense spawn stream never jams.
+
+Rapier groups are 16-bit masks, so 3 state bits plus up to 8 layer bits fit comfortably. Bits: `WALL` 1, `FALLING` 2, `LANDED` 4, `CURSOR` 8, `LAYER_n` 16 << n.
+
+## Spawn pacing
+
+Total drop time grows with the square root of the count, clamped between a floor and a ceiling. Doubling the pencils adds about 41% more time instead of doubling it, so small runs are quick and big runs drizzle in.
+
+```latex
+duration = clamp(msPerSqrtPencil \cdot \sqrt{count},\ minDurationMs,\ maxDurationMs)
+```
+
+The spawn interval is duration ÷ count. With the defaults (300, 2,000, 10,000), the curve reaches the 10 s ceiling at about 1,100 pencils:
+
+| Count | Total drop time | Pencils per second |
+| --- | --- | --- |
+| 1 | 2.0 s (floor) | under 1 |
+| 10 | 2.0 s (floor) | 5 |
+| 100 | 3.0 s | 33 |
+| 500 | 6.7 s | 75 |
+| 1,000 | 9.5 s | 105 |
+| 2,000 | 10.0 s (ceiling) | 200 |
+| 4,000 | 10.0 s (ceiling) | 400, about 7 per frame |
+
+`spawnDurationMs` in JSON skips the formula entirely. Add ±30% jitter to each interval so the rhythm feels organic, and spawn from an accumulator so several objects can spawn in one frame.
+
+The first object spawns at t = 0, so the last spawn comes a little before the total (10 objects: last spawn at about 1.6–1.8 s).
+
+## Spawn position and the mound
+
+Every object drops from a single point: the horizontal center of the box, `spawnY` of the way down (halfway by default). Dropping from one spot is what builds a mound: each new object lands on the peak and tumbles down whichever side it tips toward, like sand through an hourglass.
+
+- **Position:** x = center ± random up to `spawnSpread` (20 px); y = boxHeight × `spawnY`. Objects appear at that line; they don't fall in from the top edge.
+- **Start state:** random angle 0–360°, random spin ±3 rad/s, a small random sideways push of ±30 px/s, zero downward velocity.
+- **Type order:** round-robin through the image types (see How images split the count), so types alternate as they fall.
+- **Layer:** random from 0 to `depthLayers` − 1.
+
+**Getting a mound, not a tower**
+
+- The random angle, spin, and sideways push stop objects from landing neatly on top of each other.
+- Moderate friction (0.5) lets objects slide off the peak until the slope holds them. This slope (the angle of repose) is what shapes the mound; raise friction for a steeper, pointier mound, lower it for a wider, flatter one.
+- Low restitution (0.2) keeps bounces small so objects settle near where they land instead of scattering.
+- Depth layers help too: three interleaved piles look like one fuller mound.
+- Once the peak climbs to within 20 px of the spawn line, raise the spawn line with it (spawn y = min(default, peak top − 20 px)) so objects never spawn inside the pile.
+- The peak top is tracked cheaply and deterministically: each time an object lands, its y minus half its diagonal is compared to the current peak. No per-frame scan of the pile.
+
+## Cursor interaction
+
+When `interactive` is true, the pointer acts as an invisible round bumper that falling pencils bounce off. Pencils that have landed ignore it completely. This is a small-to-medium lift, about 80–120 lines in `physics.js` plus pointer wiring, so it's in scope.
+
+**How it works in Rapier**
+
+1. A kinematic, **position-based** ball body with radius `cursorRadius` follows the pointer (position-based is the body type `setNextKinematicTranslation` works with; Rapier derives its velocity from the move, so a flick still sends objects sideways). `setNextKinematicTranslation` is called on every `pointermove`; the target persists across steps. On `pointerenter` the body is teleported so it doesn't sweep in from its old spot.
+2. State groups (combined with the layer bits in Depth layers): `FALLING`, `LANDED`, `CURSOR`. The cursor collides only with `FALLING`.
+3. Every pencil starts in `FALLING`. Turn on collision events for pencils and drain Rapier's `EventQueue` each step. When a falling pencil touches the floor, a wall, or any `LANDED` pencil, switch it to `LANDED` for good.
+   - Catch-all: an object resting on another that was still falling when they first touched never gets a new contact event. So every 10 steps, any falling object older than 0.25 s and slower than `landedSpeed` (15 px/s) is also switched to `LANDED`.
+4. A deflected pencil keeps falling under gravity and lands normally.
+5. Use Pointer Events, so touch works too (`touch-action: none` on the canvas). On `pointerleave` / `pointercancel`, disable the cursor collider; re-enable it on `pointerenter`.
+
+- With `?debug`, draw a faint circle at the cursor and tint falling (red) vs. landed (green) pencils.
+- Once all pencils have landed and the loop stops, the cursor does nothing, as intended.
+
+## Performance and box capacity
+
+Object sizes come straight from `imageSizes`; nothing auto-scales. With one 10 × 3 px type and 3 depth layers, the box holds roughly 15,000 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
+
+**Capacity estimate**
+
+```latex
+capacity \approx \frac{0.6 \cdot boxWidth \cdot boxHeight \cdot depthLayers}{average(width \cdot height)}
+```
+
+0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: sizes `[[15, 4], [6, 6], [10, 10]]` average about 65 px², so 3 layers hold roughly 6,900.
+
+**Overflow behavior**
+
+- Invisible side walls extend 200 px above the box top so an overfull pile heaps up instead of spilling sideways.
+- Anything above the rim is clipped by `overflow: hidden`.
+- Any body that somehow escapes (y below the floor or x outside the walls) is removed from the world. Checked once per sim second.
+
+**Keeping it fast**
+
+- Rasterize each SVG once to an offscreen canvas at size × `devicePixelRatio` (one canvas per image type); each frame is just `setTransform` + `drawImage` per pencil.
+- Skip drawing bodies still above the top edge.
+- Read positions straight from Rapier each frame; no per-frame object allocation of our own (Rapier's `translation()` returns a small object, which is unavoidable).
+- **Freeze settled objects.** Rapier only sleeps a whole island at once, and each layer's pile is one island that stays awake as long as objects keep landing on it, so at 4,000 objects the solver was simulating thousands of resting bodies every step (34 ms/step). Every 10 steps, any landed object that has stayed under `freezeSpeed` (20 px/s) and `freezeSpin` (1 rad/s) for `freezeAfterMs` (400 ms) becomes a fixed body for good. Only the pile's surface and the falling stream are simulated. Set `freezeAfterMs: 0` to turn it off.
+- **Falling objects don't push each other** (solver groups; see Decisions log). Combined with freezing and baked rendering, the 4,000-object run measured: physics ~5 ms/step on average (worst ~14 ms), drawing ~3 ms, and 80–165 fps live on the dev machine.
+- **Baked rendering:** frozen objects are drawn once into a per-layer cache canvas; each frame draws the caches back-to-front, with each layer's moving objects drawn right after its cache.
+- Stop the rAF loop once all pencils have spawned and every body sleeps or is frozen, or after `settleTimeoutMs` (8 s) from the last spawn as a backstop against bodies that never quite sleep.
+- Dev-only readout toggled by `?debug` in the URL: FPS, live bodies, awake bodies, sim time, first-landing time, seed.
+
+## Images
+
+Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to exactly that width and height. `sprites.js` loads them all in parallel before the drop starts.
+
+1. `fetch` the SVG text; if `width`/`height` are missing, copy them from the `viewBox`; make a Blob URL, set it as an `Image` `src`, and await `img.decode()`. If `fetch` is blocked by CORS, fall back to setting the original URL as `src` directly. An HTTP error or non-SVG response drops the type.
+2. Draw it onto an offscreen canvas of width × `devicePixelRatio` by height × `devicePixelRatio`.
+3. Store that canvas per type; the renderer draws it centered on the body with the body's rotation.
+
+- **Failed load:** drop that type, warn once, and split the count across the types that loaded. If none load, fall back to the bundled `assets/pencil.svg`.
+- **Other sites' SVGs:** drawing works without CORS (it only blocks reading pixels back, which this never does). The host still has to allow the request.
+- **SVGs without width/height attributes:** some browsers decode them at 0 × 0. When fetching, read the `viewBox` and add `width`/`height` before decoding if they're missing.
+- **Draw order:** back depth layer first, front last; within a layer, spawn order.
+- **Default asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, yellow body, wood cone, graphite tip) at 10 × 3 px, so the demo works with no `images` set.
+- **Smiley:** `assets/smiley.svg`, a yellow smiley face drawn at 5 × 5 px. Its collider is still the rounded bounding box.
+- **Box:** 2 px dark border, light background, `overflow: hidden`.
+
+## Config and edge cases
+
+`config.js` exports `DEFAULTS` (every key in the JSON settings table plus the advanced keys) and `validate()`. Settings are merged as `{ ...DEFAULTS, ...json }`, then validated.
+
+**Edge cases**
+
+- `count: 0`: render the empty box and a "0 objects" label; no loop. (The label says "objects" rather than "pencils" because the types are configurable. During a drop it reads "120 / 500 objects".)
+- `count: 1`: single pencil falls, bounces, settles; loop stops.
+- `count` above box capacity: log the capacity warning, keep going (see Overflow behavior).
+- Pointer outside the box: cursor collider is off.
+- Replay button: tears down the world and reruns with the same seed, or a new seed on shift-click.
+- Rapier fails to load: show an inline error in the box.
+
+## Acceptance criteria
+
+The build is done when every box below checks out in Chrome and Safari.
+
+Status 2026-12-08: checked in Chrome on the dev machine (live page plus headless sim runs). **Safari not tested yet.** Cursor deflection was checked by driving the sim's cursor in code, not by hand.
+
+- [x] `npx serve .` then opening the page runs the animation with no console errors
+- [x] With no `images` set, pencils fall; with 3 SVGs and sizes `[[15, 4], [6, 6], [10, 10]]`, all three appear at those sizes
+- [x] With 3 images and `count: 250`, the types split 83 / 83 / 84 (or similar) and alternate as they fall
+- [x] Objects spawn at the center, halfway down, and build a mound with sloped sides, not a tower
+- [x] With `count: 1`, the object first touches the floor 1 s ± 50 ms after spawning
+- [x] 10 objects finish spawning in about 2 s; 4,000 take the full `maxDurationMs` (10 s)
+- [ ] Same-layer objects never overlap; different layers visibly interleave; `depthLayers: 1` gives one flat pile
+- [x] Moving the cursor into the stream deflects falling objects; moving it through the mound does nothing
+- [x] 0, 1, 10, 250, 1,000, and 4,000 all run without errors; 4,000 holds at least 30 fps (`?debug`)
+- [x] A broken image URL drops that type with a warning instead of breaking the run
+- [x] The loop stops after everything settles; Replay reruns the identical drop with the same seed
+- [x] Bad JSON shows an error message in the box instead of a blank page
+
+## Open questions
+
+Each has a default in place, so the build can start without answers.
+
+1. **Embedding:** standalone page only, or also a drop-in `<loyalty-box>` web component for other sites? *Current default: standalone page only.*
+2. **Data source:** always a local `data/settings.json`, or will settings come from an API URL later? *Current default: local file, plus `window.loyaltyBox.load(settings)` for passing settings in from code.*
+
+## Decisions log
+
+Newest last. Every decision or feature change gets a line here.
+
+- **2026-12-08** Project renamed from "Pencil Drop Box" to **Loyalty Box**. Folder `loyalty-box/`, global `window.loyaltyBox`, console prefix `[loyalty-box]`.
+- **2026-12-08** Default object is `assets/pencil.svg` at **10 × 3 px** (replaces the 15 × 4 `pencil-nub.svg`). Fallback size for missing `imageSizes` entries is `[10, 3]`.
+- **2026-12-08** Added `assets/smiley.svg` (drawn at **5 × 5 px**). The shipped `data/settings.json` drops 500 objects split between the pencil and the smiley; `seed` is left out so each load is random.
+- **2026-12-08** Rapier pinned to `@dimforge/rapier2d-compat@0.21.0` on jsDelivr, loaded with dynamic `import()` so a CDN failure shows an inline error.
+- **2026-12-08** Cursor uses a **position-based** kinematic body (the spec said velocity-based, but `setNextKinematicTranslation` is the position-based API). It still imparts momentum.
+- **2026-12-08** Missing or non-numeric `count` shows an inline error (it's the one required key). Other non-numeric values fall back to defaults with a warning. Ranges added for every numeric key (see JSON settings table).
+- **2026-12-08** Spawning runs per fixed physics step on sim time, so a seed replays identically (verified: two runs with the same seed produce bit-identical positions).
+- **2026-12-08** Landing detection: contact events (as specced) plus a catch-all that lands any "falling" object that has nearly stopped (e.g. one resting on the cursor). Only contact landings raise the spawn line.
+- **2026-12-08** **Falling objects pass through each other** (Rapier solver groups: contacts are reported but no forces). At 400 spawns/s, objects spawned with zero downward speed overlapped the ones spawned a frame earlier, shoved each other upward and clogged the top of the box. Once landed, objects collide normally within their layer.
+- **2026-12-08** **Freezing:** landed objects still for 400 ms become fixed bodies. Each layer's pile is one Rapier island that can't sleep while objects keep landing on it; freezing cut the worst 4,000-object step from ~34 ms to ~17 ms (then to ~14 ms, ~5 ms average, with pass-through falling). Tunable via `freezeAfterMs` / `freezeSpeed` / `freezeSpin`; `freezeAfterMs: 0` disables it.
+- **2026-12-08** **Baked rendering:** frozen objects are drawn once into a per-layer cache canvas. A frame is then one `drawImage` per layer plus the moving objects, keeping back-to-front layer order. Cut 4,000-object draw time from ~10 ms to ~3 ms.
+- **2026-12-08** CCD is on only while falling; it's switched off per body on landing (`ccd` key).
+- **2026-12-08** Loop also stops `settleTimeoutMs` (8 s) after the last spawn as a backstop, in case a few bodies never quite sleep.
+- **2026-12-08** Count label reads "N objects" (not "pencils") because the object types are configurable.
+- **2026-12-08** Added `CLAUDE.md` (working notes) and `.claude/launch.json` (`npx serve` on port 5173).

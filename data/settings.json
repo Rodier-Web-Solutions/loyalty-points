@@ -1,0 +1,18 @@
+{
+  "count": 500,
+  "boxWidth": 500,
+  "boxHeight": 500,
+  "images": ["assets/pencil.svg", "assets/smiley.svg"],
+  "imageSizes": [[10, 3], [5, 5]],
+  "depthLayers": 3,
+  "spawnY": 0.5,
+  "spawnSpread": 20,
+  "fallTimeMs": 1000,
+  "minDurationMs": 2000,
+  "maxDurationMs": 10000,
+  "msPerSqrtPencil": 300,
+  "interactive": true,
+  "cursorRadius": 10,
+  "friction": 0.5,
+  "restitution": 0.2
+}

@@ -1,0 +1,33 @@
+# Loyalty Box
+
+A self-contained browser component: a box that SVG objects drop into from the center, tumble, and heap into a mound. Plain HTML + ES modules, Canvas 2D, Rapier 2D (WASM, from jsDelivr). No framework, no build step, no TypeScript.
+
+`SPEC.md` is the source of truth for behavior.
+
+## Run
+
+```
+npx serve .
+```
+
+Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tint and the cursor circle). It also runs under WAMP at `http://localhost/Projects/loyalty-box/`. It must be served over HTTP; `file://` won't work, because ES modules and `fetch` need a server.
+
+## Files
+
+- `index.html`, `style.css`: box, count label, Replay button (shift-click = new seed)
+- `config.js`: `DEFAULTS` (every tunable number) + `validate()` (merge, clamp, warn)
+- `main.js`: loads `data/settings.json`, loads Rapier + sprites, runs the fixed-step loop, pointer wiring, `window.loyaltyBox`
+- `physics.js`: Rapier world, walls, spawn pacing and order, falling → landed groups, cursor bumper, settle check
+- `renderer.js`: draws each body (`setTransform` + `drawImage`), back depth layer first
+- `sprites.js`: fetches each SVG, fixes a missing width/height, rasterizes once per type
+- `assets/`: `pencil.svg` (default, 10×3), `smiley.svg` (5×5)
+- `data/settings.json`: the live settings
+
+## Rules
+
+- **Update `SPEC.md` every time a decision is made or a feature is added or changed.** Log decisions in its "Decisions log" section.
+- Keep code simple and efficient. Small files, no dependencies besides Rapier, no per-frame allocation in hot loops beyond what Rapier's API forces.
+- No hard-coded numbers: every tunable goes in `DEFAULTS` in `config.js` (and in the SPEC tables if user-facing).
+- Physics is in meters (`pxPerMeter`), everything else is pixels; convert only at the physics/renderer boundary.
+- Spawning happens per fixed physics step with the seeded RNG, so a given seed replays identically. Don't add `Math.random()` or frame-time-dependent logic to the simulation.
+- To check behavior without the rAF loop (e.g. in a hidden browser), import `config.js`, `physics.js`, `sprites.js` and step `createSim(...)` manually.

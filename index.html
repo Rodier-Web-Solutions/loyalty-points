@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loyalty Box</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="wrap">
+    <div id="box" class="box">
+      <canvas id="canvas"></canvas>
+      <pre id="debug" class="debug" hidden></pre>
+      <p id="error" class="error" hidden></p>
+    </div>
+    <div class="controls">
+      <span id="count" class="count"></span>
+      <button id="replay" type="button" title="Shift-click for a new seed">Replay</button>
+    </div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
