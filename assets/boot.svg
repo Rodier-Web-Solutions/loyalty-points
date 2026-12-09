@@ -33,5 +33,5 @@
   <path fill="#ece1c8" d="M1.5 94.5 H158.5 V100 L153 106 L150 110.5 H2.5 Z"/>
   <path fill="none" stroke="#d3c6aa" stroke-width="0.6" d="M2 103 H152"/>
   <!-- orange heel/toe tab -->
-  <rect x="119" y="107" width="9.5" height="3.5" rx="0.6" fill="#e8591c"/>
+  <rect x="116" y="104.5" width="15" height="6" rx="0.8" fill="#e8591c"/>
 </svg>

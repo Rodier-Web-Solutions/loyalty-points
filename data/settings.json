@@ -3,7 +3,7 @@
   "boxWidth": "auto",
   "boxHeight": 400,
   "images": ["assets/boot.svg", "assets/brunt-badge.svg"],
-  "imageSizes": [16, 20],
+  "imageSizes": [30, 30],
   "depthLayers": 3,
   "spawnY": 0,
   "spawnSpread": 20,
