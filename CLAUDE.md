@@ -20,7 +20,7 @@ Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tin
 - `physics.js`: Rapier world, walls, spawn pacing and order, falling → landed groups, cursor bumper, settle check
 - `renderer.js`: draws each body (`setTransform` + `drawImage`), back depth layer first
 - `sprites.js`: fetches each SVG, fixes a missing width/height, rasterizes once per type
-- `assets/`: `pencil.svg` (default, 10×3), `smiley.svg` (5×5)
+- `assets/`: `pencil.svg` (default, navy, 20×5), `smiley.svg` (10×10)
 - `data/settings.json`: the live settings
 
 ## Rules

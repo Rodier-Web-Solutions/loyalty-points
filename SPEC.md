@@ -6,7 +6,7 @@ Dec 8, 2026 · @Jess Rodier
 
 ## Overview
 
-Build a self-contained browser component: a 500 × 500 px box that objects drop into from the center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 10 × 3 px pencil is the default, and the demo settings drop pencils and 5 × 5 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+Build a self-contained browser component: a 500 × 500 px box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 20 × 5 px navy pencil is the default, and the demo settings drop pencils and 10 × 10 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
 
 The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
 
@@ -37,8 +37,8 @@ loyalty-box/
   renderer.js       # canvas setup, draws every body each frame
   sprites.js        # loads each SVG and rasterizes it to an offscreen canvas
   assets/
-    pencil.svg      # default object (10 × 3) so the demo works with no images set
-    smiley.svg      # 5 × 5 smiley face, used by the demo settings
+    pencil.svg      # default object (navy, 20 × 5) so the demo works with no images set
+    smiley.svg      # 10 × 10 smiley face, used by the demo settings
   data/settings.json
   SPEC.md           # this file
   CLAUDE.md         # working notes for Claude
@@ -63,9 +63,9 @@ The JSON file is the settings object. Only `count` is required; any other key ov
   "boxWidth": 500,
   "boxHeight": 500,
   "images": ["assets/pencil.svg", "assets/smiley.svg"],
-  "imageSizes": [[10, 3], [5, 5]],
+  "imageSizes": [[20, 5], [10, 10]],
   "depthLayers": 3,
-  "spawnY": 0.5,
+  "spawnY": 0,
   "spawnSpread": 20,
   "fallTimeMs": 1000,
   "minDurationMs": 2000,
@@ -85,9 +85,9 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 | `count` | required | Total objects across all images. Floor decimals; below 0 → 0; above 4,000 → 4,000 with a warning. Missing or non-numeric → inline error |
 | `boxWidth` / `boxHeight` | 500 / 500 px | 100–2,000 |
 | `images` | `["assets/pencil.svg"]` | Array of SVG URLs, relative or absolute; 1–10 entries (extras dropped with a warning; empty → default) |
-| `imageSizes` | `[[10, 3]]` | One `[width, height]` in px per image, same order as `images`; each side 2–80 |
+| `imageSizes` | `[[20, 5]]` | One `[width, height]` in px per image, same order as `images`; each side 2–80 |
 | `depthLayers` | 3 | 1–8 hidden depth slots objects can sit side by side in; 1 = flat 2D |
-| `spawnY` | 0.5 | Spawn height as a fraction of box height from the top; 0.5 = halfway down. 0–0.95 |
+| `spawnY` | 0 | Spawn height as a fraction of box height from the top; 0 = the top edge, 0.5 = halfway down. 0–0.95 |
 | `spawnSpread` | 20 px | Max random offset left or right of center at spawn. 0–1,000 |
 | `fallTimeMs` | 1000 | Spawn to first floor impact in an empty box. 100–10,000 |
 | `minDurationMs` | 2000 | Shortest total drop time. 0–60,000 |
@@ -124,7 +124,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 - Each image type gets `floor(count ÷ n)` objects. The leftover (count mod n) goes one each to randomly chosen types, using the seeded RNG.
 - Example: 250 across 3 images → 83 / 83 / 83, plus 1 extra to a random type.
 - Spawn order alternates through the types round-robin (A, B, C, A, B, C…), skipping any type that has run out.
-- `imageSizes` shorter than `images` (or an invalid entry): missing entries fall back to `[10, 3]` with a warning. Extra entries are ignored.
+- `imageSizes` shorter than `images` (or an invalid entry): missing entries fall back to `[20, 5]` with a warning. Extra entries are ignored.
 - The split happens over the types that actually loaded (failed images are dropped first).
 
 **Validation**
@@ -143,7 +143,7 @@ Gravity is derived from the fall time, so changing `fallTimeMs` alone retimes th
 g = \frac{2h}{t^2}
 ```
 
-h is the distance from the spawn line to the floor: boxHeight × (1 − spawnY). With the defaults, h = 250 px and t = 1 s, so g = 500 px/s². Rapier works in meters and is tuned for objects of roughly 0.1–10 m, so use 20 px = 1 m (a 10 px pencil is 0.5 m; g = 25 m/s²). Convert only at the physics boundary: everything outside `physics.js` (and the renderer reading positions) is pixels. The y axis points down, like the canvas.
+h is the distance from the spawn line to the floor: boxHeight × (1 − spawnY). With the defaults (spawning at the top edge), h = 500 px and t = 1 s, so g = 1,000 px/s². Rapier works in meters and is tuned for objects of roughly 0.1–10 m, so use 20 px = 1 m (a 20 px pencil is 1 m; g = 50 m/s²). Convert only at the physics boundary: everything outside `physics.js` (and the renderer reading positions) is pixels. The y axis points down, like the canvas.
 
 Measured: with `count: 1` the first floor contact comes 1,017 ms after spawn.
 
@@ -175,7 +175,7 @@ The box behaves as if it has a little depth, so up to `depthLayers` pencils (def
 - Pencils collide only with pencils in their own layer, via Rapier collision groups. Every pencil still hits the floor, walls, and cursor.
 - Result: piles overlap and interleave visually, so pencils look like they rest partly on and between each other instead of forming one flat 2D stack.
 - Draw order is back layer first, front layer last, so overlaps read correctly. No size change, blur, or shading by layer; it must look flat.
-- Capacity multiplies by the layer count. At 10 × 3 px with 3 layers the box holds roughly 15,000, so 4,000 fit with room to spare.
+- Capacity multiplies by the layer count. With the demo sizes (20 × 5 and 10 × 10, both 100 px²) and 3 layers the box holds roughly 4,500, so 4,000 just fit.
 - `depthLayers: 1` gives a pure 2D pile.
 
 **Collision group bits**
@@ -217,9 +217,9 @@ The first object spawns at t = 0, so the last spawn comes a little before the to
 
 ## Spawn position and the mound
 
-Every object drops from a single point: the horizontal center of the box, `spawnY` of the way down (halfway by default). Dropping from one spot is what builds a mound: each new object lands on the peak and tumbles down whichever side it tips toward, like sand through an hourglass.
+Every object drops from a single point: the horizontal center of the box, `spawnY` of the way down (the top edge by default, so objects enter from the top). Dropping from one spot is what builds a mound: each new object lands on the peak and tumbles down whichever side it tips toward, like sand through an hourglass.
 
-- **Position:** x = center ± random up to `spawnSpread` (20 px); y = boxHeight × `spawnY`. Objects appear at that line; they don't fall in from the top edge.
+- **Position:** x = center ± random up to `spawnSpread` (20 px); y = boxHeight × `spawnY`. With the default `spawnY: 0` the object's center starts on the top edge, so it slides into view from above. The spawn height never varies unless the pile reaches the top (see below).
 - **Start state:** random angle 0–360°, random spin ±3 rad/s, a small random sideways push of ±30 px/s, zero downward velocity.
 - **Type order:** round-robin through the image types (see How images split the count), so types alternate as they fall.
 - **Layer:** random from 0 to `depthLayers` − 1.
@@ -231,7 +231,7 @@ Every object drops from a single point: the horizontal center of the box, `spawn
 - Low restitution (0.2) keeps bounces small so objects settle near where they land instead of scattering.
 - Depth layers help too: three interleaved piles look like one fuller mound.
 - Once the peak climbs to within 20 px of the spawn line, raise the spawn line with it (spawn y = min(default, peak top − 20 px)) so objects never spawn inside the pile.
-- The peak top is tracked cheaply and deterministically: each time an object lands, its y minus half its diagonal is compared to the current peak. No per-frame scan of the pile.
+- The peak top is tracked cheaply and deterministically: each time an object **freezes** (truly settled), its y minus half its diagonal is compared to the current peak. No per-frame scan of the pile. Only frozen objects count, so a mid-air contact (the cursor, a wall, a bounce) can never move the spawn line. With `freezeAfterMs: 0` the spawn line never moves.
 
 ## Cursor interaction
 
@@ -251,7 +251,7 @@ When `interactive` is true, the pointer acts as an invisible round bumper that f
 
 ## Performance and box capacity
 
-Object sizes come straight from `imageSizes`; nothing auto-scales. With one 10 × 3 px type and 3 depth layers, the box holds roughly 15,000 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
+Object sizes come straight from `imageSizes`; nothing auto-scales. With the demo sizes (20 × 5 and 10 × 10) and 3 depth layers, the box holds roughly 4,500 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
 
 **Capacity estimate**
 
@@ -290,8 +290,8 @@ Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to e
 - **Other sites' SVGs:** drawing works without CORS (it only blocks reading pixels back, which this never does). The host still has to allow the request.
 - **SVGs without width/height attributes:** some browsers decode them at 0 × 0. When fetching, read the `viewBox` and add `width`/`height` before decoding if they're missing.
 - **Draw order:** back depth layer first, front last; within a layer, spawn order.
-- **Default asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, yellow body, wood cone, graphite tip) at 10 × 3 px, so the demo works with no `images` set.
-- **Smiley:** `assets/smiley.svg`, a yellow smiley face drawn at 5 × 5 px. Its collider is still the rounded bounding box.
+- **Default asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip) at 20 × 5 px (4:1 viewBox, 40 × 10), so the demo works with no `images` set.
+- **Smiley:** `assets/smiley.svg`, a yellow smiley face drawn at 10 × 10 px. Its collider is still the rounded bounding box.
 - **Box:** 2 px dark border, light background, `overflow: hidden`.
 
 ## Config and edge cases
@@ -316,7 +316,7 @@ Status 2026-12-08: checked in Chrome on the dev machine (live page plus headless
 - [x] `npx serve .` then opening the page runs the animation with no console errors
 - [x] With no `images` set, pencils fall; with 3 SVGs and sizes `[[15, 4], [6, 6], [10, 10]]`, all three appear at those sizes
 - [x] With 3 images and `count: 250`, the types split 83 / 83 / 84 (or similar) and alternate as they fall
-- [x] Objects spawn at the center, halfway down, and build a mound with sloped sides, not a tower
+- [x] Objects spawn at the top center and build a mound with sloped sides, not a tower
 - [x] With `count: 1`, the object first touches the floor 1 s ± 50 ms after spawning
 - [x] 10 objects finish spawning in about 2 s; 4,000 take the full `maxDurationMs` (10 s)
 - [ ] Same-layer objects never overlap; different layers visibly interleave; `depthLayers: 1` gives one flat pile
@@ -344,7 +344,7 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-08** Cursor uses a **position-based** kinematic body (the spec said velocity-based, but `setNextKinematicTranslation` is the position-based API). It still imparts momentum.
 - **2026-12-08** Missing or non-numeric `count` shows an inline error (it's the one required key). Other non-numeric values fall back to defaults with a warning. Ranges added for every numeric key (see JSON settings table).
 - **2026-12-08** Spawning runs per fixed physics step on sim time, so a seed replays identically (verified: two runs with the same seed produce bit-identical positions).
-- **2026-12-08** Landing detection: contact events (as specced) plus a catch-all that lands any "falling" object that has nearly stopped (e.g. one resting on the cursor). Only contact landings raise the spawn line.
+- **2026-12-08** Landing detection: contact events (as specced) plus a catch-all that lands any "falling" object that has nearly stopped (e.g. one resting on the cursor). (Superseded 2026-12-09: only frozen objects raise the spawn line.)
 - **2026-12-08** **Falling objects pass through each other** (Rapier solver groups: contacts are reported but no forces). At 400 spawns/s, objects spawned with zero downward speed overlapped the ones spawned a frame earlier, shoved each other upward and clogged the top of the box. Once landed, objects collide normally within their layer.
 - **2026-12-08** **Freezing:** landed objects still for 400 ms become fixed bodies. Each layer's pile is one Rapier island that can't sleep while objects keep landing on it; freezing cut the worst 4,000-object step from ~34 ms to ~17 ms (then to ~14 ms, ~5 ms average, with pass-through falling). Tunable via `freezeAfterMs` / `freezeSpeed` / `freezeSpin`; `freezeAfterMs: 0` disables it.
 - **2026-12-08** **Baked rendering:** frozen objects are drawn once into a per-layer cache canvas. A frame is then one `drawImage` per layer plus the moving objects, keeping back-to-front layer order. Cut 4,000-object draw time from ~10 ms to ~3 ms.
@@ -352,3 +352,6 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-08** Loop also stops `settleTimeoutMs` (8 s) after the last spawn as a backstop, in case a few bodies never quite sleep.
 - **2026-12-08** Count label reads "N objects" (not "pencils") because the object types are configurable.
 - **2026-12-08** Added `CLAUDE.md` (working notes) and `.claude/launch.json` (`npx serve` on port 5173).
+- **2026-12-09** Pencil is now **navy blue** (#1b2a5e body, #2c4189 highlight) and **20 × 5 px**; its SVG was redrawn on a 40 × 10 viewBox to match the 4:1 shape. Smiley is now **10 × 10 px**. Default `imageSizes` and the fallback size are `[20, 5]`.
+- **2026-12-09** Objects always drop from the **top center**: `spawnY` default is now **0** (was 0.5). Gravity rederives to 1,000 px/s², so first floor contact is still 1,017 ms after spawn.
+- **2026-12-09** Fixed the spawn height drifting upward: the pile-top tracker used to count any contact landing, including objects that stopped mid-air on the cursor or brushed a wall, which raised the spawn line for the rest of the run. Now only frozen objects count. Verified: every spawn starts at the top edge, with or without the cursor parked in the stream.

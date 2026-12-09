@@ -4,9 +4,9 @@ export const DEFAULTS = {
   boxWidth: 500,
   boxHeight: 500,
   images: ['assets/pencil.svg'],
-  imageSizes: [[10, 3]],
+  imageSizes: [[20, 5]],
   depthLayers: 3,
-  spawnY: 0.5,
+  spawnY: 0, // top edge of the box
   spawnSpread: 20,
   fallTimeMs: 1000,
   minDurationMs: 2000,

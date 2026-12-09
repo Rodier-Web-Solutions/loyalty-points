@@ -76,7 +76,7 @@ export function createSim(R, cfg, types, rng) {
   let falling = []; // not yet landed
   let settling = []; // landed, not yet frozen
   let time = 0, steps = 0, nextSpawn = 0, lastSpawn = 0;
-  let pileTop = Infinity; // smallest y (px) where an object has landed
+  let pileTop = Infinity; // smallest y (px) reached by a frozen object
   let firstLandMs = null;
 
   function spawn(type) {
@@ -112,16 +112,23 @@ export function createSim(R, cfg, types, rng) {
     byHandle.set(col.handle, o);
   }
 
-  // fromContact: landed by touching the pile/floor (so its height can raise the spawn line).
-  function land(o, fromContact) {
+  function land(o) {
     if (o.landed) return;
     o.landed = true;
     o.col.setCollisionGroups(groups(LANDED | o.bit, o.bit | WALL));
     o.col.setSolverGroups(ALL);
     if (cfg.ccd) o.body.enableCcd(false); // only fast-falling bodies can tunnel
-    settling.push(o);    const y = o.body.translation().y * S - types[o.type].reach;
-    if (fromContact && y < pileTop) pileTop = y;
+    settling.push(o);
     if (firstLandMs === null) firstLandMs = Math.round((time - o.born) * 1000);
+  }
+
+  // Only frozen (truly settled) objects count toward the pile top, so a mid-air bump
+  // (cursor, wall, bounce) can never drag the spawn line down from the top.
+  function freeze(o) {
+    o.frozen = true;
+    o.body.setBodyType(R.RigidBodyType.Fixed, false);
+    const y = o.body.translation().y * S - types[o.type].reach;
+    if (y < pileTop) pileTop = y;
   }
 
   function remove(o) {
@@ -144,8 +151,8 @@ export function createSim(R, cfg, types, rng) {
     events.drainCollisionEvents((h1, h2, started) => {
       if (!started) return;
       const a = byHandle.get(h1), b = byHandle.get(h2);
-      if (a && !a.landed && (walls.has(h2) || b?.landed)) land(a, true);
-      if (b && !b.landed && (walls.has(h1) || a?.landed)) land(b, true);
+      if (a && !a.landed && (walls.has(h2) || b?.landed)) land(a);
+      if (b && !b.landed && (walls.has(h1) || a?.landed)) land(b);
     });
 
     // Catch-all: anything that has stopped while still "falling" (e.g. resting on the cursor) lands.
@@ -154,7 +161,7 @@ export function createSim(R, cfg, types, rng) {
       for (const o of falling) {
         if (time - o.born < 0.25) continue;
         const v = o.body.linvel();
-        if (Math.hypot(v.x, v.y) * S < cfg.landedSpeed) land(o, false);
+        if (Math.hypot(v.x, v.y) * S < cfg.landedSpeed) land(o);
       }
       // Freeze landed objects that have stayed still, so a big pile doesn't keep its whole island awake.
       if (cfg.freezeAfterMs > 0) {
@@ -163,10 +170,7 @@ export function createSim(R, cfg, types, rng) {
           const v = o.body.linvel();
           const still = Math.hypot(v.x, v.y) * S < cfg.freezeSpeed && Math.abs(o.body.angvel()) < cfg.freezeSpin;
           o.still = still ? o.still + 10 * dt : 0;
-          if (o.still * 1000 >= cfg.freezeAfterMs) {
-            o.frozen = true;
-            o.body.setBodyType(R.RigidBodyType.Fixed, false);
-          }
+          if (o.still * 1000 >= cfg.freezeAfterMs) freeze(o);
         }
       }
     }
