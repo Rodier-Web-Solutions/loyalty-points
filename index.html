@@ -3,20 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Loyalty Box</title>
+  <title>BRUNT Crew Rewards</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="wrap">
-    <div id="box" class="box">
-      <canvas id="canvas"></canvas>
-      <pre id="debug" class="debug" hidden></pre>
-      <p id="error" class="error" hidden></p>
-    </div>
-    <div class="controls">
-      <span id="count" class="count"></span>
-      <button id="replay" type="button" title="Shift-click for a new seed">Replay</button>
-    </div>
+  <main class="page">
+    <section class="stage" aria-labelledby="title">
+      <h2 id="title" class="title">BRUNT Crew Rewards</h2>
+      <div id="box" class="box">
+        <canvas id="canvas"></canvas>
+        <pre id="debug" class="debug" hidden></pre>
+        <p id="error" class="error" hidden></p>
+      </div>
+      <div class="bar">
+        <output id="count" class="points" aria-live="polite"></output>
+        <button id="replay" class="btn btn-primary" type="button" title="Shift-click for a new random drop">Replay</button>
+      </div>
+    </section>
+
+    <section class="card settings" aria-labelledby="settings-title">
+      <div class="settings-head">
+        <h3 id="settings-title">Settings</h3>
+        <p class="hint">Defaults come from <code>data/settings.json</code>. Change any value, then press Replay or Enter. Shift-click Replay for a new random drop.</p>
+      </div>
+      <form id="settings" class="fields" novalidate></form>
+      <div class="settings-foot">
+        <ul id="notices" class="notices"></ul>
+        <button id="reset" class="btn" type="button" disabled>Reset to defaults</button>
+        <button class="btn btn-primary" type="submit" form="settings">Replay with these settings</button>
+      </div>
+    </section>
   </main>
   <script type="module" src="main.js"></script>
 </body>

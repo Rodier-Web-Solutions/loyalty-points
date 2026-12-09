@@ -1,8 +1,8 @@
 // Defaults for every setting. data/settings.json (or loyaltyBox.load()) overrides any key.
 export const DEFAULTS = {
   count: null, // required
-  boxWidth: 500,
-  boxHeight: 500,
+  boxWidth: 'auto', // 'auto' = fill the width of the page
+  boxHeight: 400,
   images: ['assets/pencil.svg'],
   imageSizes: [[20, 5]],
   depthLayers: 3,
@@ -41,6 +41,7 @@ export const DEFAULTS = {
   freezeSpeed: 20, // px/s
   freezeSpin: 1, // rad/s
   settleTimeoutMs: 8000, // stop the loop this long after the last spawn even if bodies still twitch
+  resizeDebounceMs: 250, // an auto-width box reruns this long after the page stops resizing
   maxImages: 10,
   minSide: 2,
   maxSide: 80,
@@ -49,7 +50,7 @@ export const DEFAULTS = {
 // key: [min, max, integer?]
 const RANGES = {
   count: [0, 4000, true],
-  boxWidth: [100, 2000],
+  boxWidth: [100, 4000],
   boxHeight: [100, 2000],
   depthLayers: [1, 8, true],
   spawnY: [0, 0.95],
@@ -67,13 +68,18 @@ const RANGES = {
   seed: [0, 4294967295, true],
 };
 
-const warn = (msg) => console.warn(`[loyalty-box] ${msg}`);
-
 // Merges settings over the defaults, clamps everything, throws on unusable input.
-export function validate(input) {
+// autoWidth: the px width to use when boxWidth is 'auto'. Warnings are logged and kept in cfg.warnings.
+export function validate(input, autoWidth = 500) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Settings must be a JSON object.');
   if (input.count == null || !Number.isFinite(Number(input.count))) throw new Error('Settings need a numeric "count".');
+  const warnings = [];
+  const warn = (msg) => {
+    warnings.push(msg);
+    console.warn(`[loyalty-box] ${msg}`);
+  };
   const cfg = { ...DEFAULTS, ...input };
+  if (cfg.boxWidth === 'auto') cfg.boxWidth = autoWidth;
 
   for (const [key, [min, max, int]] of Object.entries(RANGES)) {
     if (cfg[key] == null) continue; // optional keys (spawnDurationMs, seed)
@@ -117,5 +123,6 @@ export function validate(input) {
     });
   });
   cfg.images = images;
+  cfg.warnings = warnings;
   return cfg;
 }

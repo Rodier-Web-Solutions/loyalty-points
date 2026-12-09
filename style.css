@@ -1,19 +1,58 @@
+:root {
+  --ink: #111827;
+  --muted: #6b7280;
+  --navy: #1b2a5e;
+  --navy-2: #2c4189;
+  --tint: #eef1fb;
+  --line: #e5e7eb;
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --warn: #9a3412;
+  --radius: 14px;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-gutter: stable; /* keeps the auto-width box from rerunning when a scrollbar appears */
+}
+
 body {
   margin: 0;
-  min-height: 100vh;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
   display: grid;
-  place-items: center;
-  background: #eceae4;
-  font: 14px/1.4 system-ui, sans-serif;
-  color: #222;
+  gap: 1.5rem;
+}
+
+/* Stage: heading, box, points */
+
+.title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--navy);
 }
 
 .box {
   position: relative;
-  width: 500px;
-  height: 500px;
-  border: 2px solid #222;
-  background: #fbfaf6;
+  max-width: 100%;
+  height: 400px;
+  margin-inline: auto;
+  background: var(--card);
+  border-bottom: 3px solid var(--navy);
+  border-radius: var(--radius) var(--radius) 0 0;
   overflow: hidden;
 }
 
@@ -22,29 +61,245 @@ canvas {
   touch-action: none;
 }
 
-.controls {
+.bar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-top: 10px;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.9rem;
 }
 
-button {
-  font: inherit;
-  padding: 4px 14px;
-  border: 2px solid #222;
-  background: #fff;
-  cursor: pointer;
+.points {
+  font-size: clamp(1.8rem, 4vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
 }
+
+/* Buttons */
+
+.btn {
+  appearance: none;
+  padding: 0.7rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--navy-2);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--navy-2);
+}
+
+/* Settings card */
+
+.card {
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.settings-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.hint {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+code {
+  padding: 0.1em 0.35em;
+  border-radius: 5px;
+  background: var(--bg);
+  font-size: 0.85em;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 1.1rem 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.field-list,
+.field-sizes {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.field-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.field input[type='text'],
+.field input[type='number'] {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafbfc;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.field input:focus {
+  outline: none;
+  border-color: var(--navy-2);
+  background: var(--card);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+
+.field.is-changed .field-label {
+  color: var(--navy-2);
+}
+
+.field.is-changed .field-label::after {
+  content: ' · edited';
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.field.is-changed input[type='text'],
+.field.is-changed input[type='number'] {
+  border-color: var(--navy-2);
+  background: var(--tint);
+}
+
+/* Toggle switch for true/false settings */
+
+.toggle {
+  position: relative;
+  width: 2.75rem;
+  height: 1.55rem;
+  margin: 0.15rem 0;
+}
+
+.toggle input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.toggle span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #d1d5db;
+  transition: background-color 0.15s;
+}
+
+.toggle span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(1.55rem - 6px);
+  height: calc(1.55rem - 6px);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s;
+}
+
+.toggle input:checked + span {
+  background: var(--navy);
+}
+
+.toggle input:checked + span::after {
+  transform: translateX(1.2rem);
+}
+
+.toggle input:focus-visible + span {
+  box-shadow: 0 0 0 3px var(--tint);
+}
+
+.settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.notices {
+  flex: 1 1 260px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--warn);
+  font-size: 0.85rem;
+}
+
+/* Overlays inside the box */
 
 .debug {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: 6px;
+  left: 6px;
   margin: 0;
-  padding: 2px 4px;
-  font: 11px/1.3 ui-monospace, monospace;
-  background: rgba(255, 255, 255, 0.8);
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  font: 11px/1.35 ui-monospace, Consolas, monospace;
   pointer-events: none;
 }
 
@@ -57,9 +312,20 @@ button {
   place-items: center;
   text-align: center;
   color: #b00020;
-  background: #fbfaf6;
+  background: var(--card);
 }
 
-.error[hidden], .debug[hidden] {
+.error[hidden],
+.debug[hidden] {
   display: none;
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding: 1.1rem;
+  }
+
+  .settings-foot .btn {
+    flex: 1 1 auto;
+  }
 }

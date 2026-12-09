@@ -1,26 +1,27 @@
-// Loads settings, wires physics + renderer, runs the fixed-step loop. Exposes window.loyaltyBox.
+// Loads settings, wires physics + renderer + settings form, runs the fixed-step loop. Exposes window.loyaltyBox.
 import { DEFAULTS, validate } from './config.js';
 import { loadSprites } from './sprites.js';
 import { createSim } from './physics.js';
 import { createRenderer } from './renderer.js';
+import { createSettingsForm } from './settings-form.js';
 
 const RAPIER_URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.21.0/dist/rapier.mjs';
 
-const box = document.getElementById('box');
-const canvas = document.getElementById('canvas');
-const errorEl = document.getElementById('error');
-const label = document.getElementById('count');
-const debugEl = document.getElementById('debug');
+const $ = (id) => document.getElementById(id);
+const box = $('box'), canvas = $('canvas'), errorEl = $('error'), label = $('count'), debugEl = $('debug');
+const stage = box.parentElement;
+const notices = $('notices'), resetBtn = $('reset'), formEl = $('settings');
 const debug = new URLSearchParams(location.search).has('debug');
 debugEl.hidden = !debug;
 
 let R = null; // Rapier, loaded once
-let run = null; // { cfg, types, sim, raf }
+let run = null; // { cfg, types, input, sim, raf }
+let form = null;
 let loadId = 0;
 const pointer = { x: 0, y: 0, active: false };
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
-const plural = (k) => `${k} ${k === 1 ? 'object' : 'objects'}`;
+const points = (k) => `${k.toLocaleString()} ${k === 1 ? 'Point' : 'Points'}`;
 
 // mulberry32: tiny seeded RNG so the same seed replays the same drop.
 function seeded(seed) {
@@ -31,6 +32,10 @@ function seeded(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function showNotices(list) {
+  notices.replaceChildren(...list.map((msg) => Object.assign(document.createElement('li'), { textContent: msg })));
 }
 
 function showError(msg) {
@@ -53,7 +58,7 @@ async function load(settings) {
   const id = ++loadId;
   stop();
   try {
-    const cfg = validate(settings);
+    const cfg = validate(settings, Math.floor(stage.clientWidth));
     if (cfg.seed == null) cfg.seed = randomSeed();
     box.style.width = `${cfg.boxWidth}px`;
     box.style.height = `${cfg.boxHeight}px`;
@@ -66,12 +71,18 @@ async function load(settings) {
     }
     if (id !== loadId) return; // a newer load() started meanwhile
 
+    const warnings = [...cfg.warnings];
+    for (const url of cfg.images) if (!types.some((t) => t.url === url)) warnings.push(`Couldn't load ${url}; skipped it.`);
     const area = types.reduce((sum, t) => sum + t.w * t.h, 0) / types.length;
     const capacity = Math.floor((cfg.packingFactor * cfg.boxWidth * cfg.boxHeight * cfg.depthLayers) / area);
-    if (cfg.count > capacity) console.warn(`[loyalty-box] count ${cfg.count} exceeds the estimated box capacity of ${capacity}`);
+    if (cfg.count > capacity) {
+      warnings.push(`${cfg.count} objects may overflow this box (about ${capacity} fit).`);
+      console.warn(`[loyalty-box] count ${cfg.count} exceeds the estimated box capacity of ${capacity}`);
+    }
+    showNotices(warnings);
     console.info(`[loyalty-box] seed ${cfg.seed}`);
 
-    run = { cfg, types };
+    run = { cfg, types, input: { ...settings, seed: cfg.seed } };
     start();
   } catch (err) {
     if (id === loadId) showError(err.message);
@@ -106,7 +117,7 @@ function start() {
 
     draw(sim, pointer);
     const done = sim.settled();
-    label.textContent = done ? plural(sim.alive()) : `${sim.spawned} / ${plural(cfg.count)}`;
+    label.textContent = points(done ? cfg.count : sim.spawned);
     if (debug) {
       if (dtMs) fps += (1000 / dtMs - fps) * 0.1;
       debugEl.textContent =
@@ -116,18 +127,20 @@ function start() {
     run.raf = done ? 0 : requestAnimationFrame(frame);
   }
 
+  label.textContent = points(0);
   if (cfg.count === 0) {
     draw(sim, pointer);
-    label.textContent = plural(0);
     return;
   }
   run.raf = requestAnimationFrame(frame);
 }
 
+// Replays with the form's current settings: same seed, or a new one when newSeed is true.
 function replay(newSeed) {
-  if (!run) return;
-  if (newSeed) run.cfg.seed = randomSeed();
-  start();
+  const s = form ? form.read() : { ...run?.input };
+  if (newSeed) s.seed = randomSeed();
+  else if (s.seed == null && run) s.seed = run.cfg.seed;
+  load(s);
 }
 
 // Pointer → cursor bumper (Pointer Events, so touch works too).
@@ -144,7 +157,23 @@ canvas.addEventListener('pointermove', (e) => trackPointer(e, true, false));
 canvas.addEventListener('pointerleave', (e) => trackPointer(e, false, false));
 canvas.addEventListener('pointercancel', (e) => trackPointer(e, false, false));
 
-document.getElementById('replay').addEventListener('click', (e) => replay(e.shiftKey));
+$('replay').addEventListener('click', (e) => replay(e.shiftKey));
+formEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  replay(false);
+});
+resetBtn.addEventListener('click', () => form?.reset());
+
+// An auto-width box reruns the same drop when the page width changes.
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!run) return;
+    const auto = (run.input.boxWidth ?? DEFAULTS.boxWidth) === 'auto';
+    if (auto && Math.floor(stage.clientWidth) !== run.cfg.boxWidth) load(run.input);
+  }, DEFAULTS.resizeDebounceMs);
+});
 
 window.loyaltyBox = { load, replay };
 
@@ -153,4 +182,15 @@ fetch('data/settings.json')
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
   })
-  .then(load, (err) => showError(`Could not read data/settings.json: ${err.message}`));
+  .then(
+    (json) => {
+      if (json && typeof json === 'object' && !Array.isArray(json)) {
+        form = createSettingsForm(formEl, json, (n) => {
+          resetBtn.disabled = n === 0;
+          resetBtn.textContent = n ? `Reset ${n} ${n === 1 ? 'change' : 'changes'}` : 'Reset to defaults';
+        });
+      }
+      load(json);
+    },
+    (err) => showError(`Could not read data/settings.json: ${err.message}`),
+  );

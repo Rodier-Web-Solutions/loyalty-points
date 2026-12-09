@@ -14,14 +14,15 @@ Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tin
 
 ## Files
 
-- `index.html`, `style.css`: box, count label, Replay button (shift-click = new seed)
+- `index.html`, `style.css`: "BRUNT Crew Rewards" heading, full-width box, "N Points" label, Replay button (shift-click = new seed), settings panel
 - `config.js`: `DEFAULTS` (every tunable number) + `validate()` (merge, clamp, warn)
-- `main.js`: loads `data/settings.json`, loads Rapier + sprites, runs the fixed-step loop, pointer wiring, `window.loyaltyBox`
+- `main.js`: loads `data/settings.json`, builds the settings panel, loads Rapier + sprites, runs the fixed-step loop, pointer wiring, resize rerun, `window.loyaltyBox`
+- `settings-form.js`: one editable field per JSON key; highlights edits, resets, `read()` returns the edited settings
 - `physics.js`: Rapier world, walls, spawn pacing and order, falling → landed groups, cursor bumper, settle check
 - `renderer.js`: draws each body (`setTransform` + `drawImage`), back depth layer first
 - `sprites.js`: fetches each SVG, fixes a missing width/height, rasterizes once per type
 - `assets/`: `pencil.svg` (default, navy, 20×5), `smiley.svg` (10×10)
-- `data/settings.json`: the live settings
+- `data/settings.json`: the default settings; the source of truth (the page never writes to it)
 
 ## Rules
 

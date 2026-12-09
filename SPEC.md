@@ -6,7 +6,7 @@ Dec 8, 2026 · @Jess Rodier
 
 ## Overview
 
-Build a self-contained browser component: a 500 × 500 px box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 20 × 5 px navy pencil is the default, and the demo settings drop pencils and 10 × 10 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 20 × 5 px navy pencil is the default, and the demo settings drop pencils and 10 × 10 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
 
 The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
 
@@ -29,13 +29,14 @@ Plain HTML + ES modules, Canvas 2D for drawing, and **Rapier 2D** (WASM) for phy
 
 ```
 loyalty-box/
-  index.html        # box container, replay button, count label
+  index.html        # heading, box, points label, replay button, settings panel
   style.css
   config.js         # DEFAULTS for every key + validate()
   main.js           # loads JSON, wires physics + renderer, runs the loop
   physics.js        # Rapier world, walls, spawning, stepping, sleep checks
   renderer.js       # canvas setup, draws every body each frame
   sprites.js        # loads each SVG and rasterizes it to an offscreen canvas
+  settings-form.js  # editable settings panel built from data/settings.json
   assets/
     pencil.svg      # default object (navy, 20 × 5) so the demo works with no images set
     smiley.svg      # 10 × 10 smiley face, used by the demo settings
@@ -60,8 +61,8 @@ The JSON file is the settings object. Only `count` is required; any other key ov
 ```json
 {
   "count": 500,
-  "boxWidth": 500,
-  "boxHeight": 500,
+  "boxWidth": "auto",
+  "boxHeight": 400,
   "images": ["assets/pencil.svg", "assets/smiley.svg"],
   "imageSizes": [[20, 5], [10, 10]],
   "depthLayers": 3,
@@ -83,7 +84,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 | Key | Default | Rule |
 | --- | --- | --- |
 | `count` | required | Total objects across all images. Floor decimals; below 0 → 0; above 4,000 → 4,000 with a warning. Missing or non-numeric → inline error |
-| `boxWidth` / `boxHeight` | 500 / 500 px | 100–2,000 |
+| `boxWidth` / `boxHeight` | `"auto"` / 400 px | Width: `"auto"` (fill the page width) or 100–4,000 px. Height: 100–2,000 px. An auto-width box reruns the same drop when the page is resized |
 | `images` | `["assets/pencil.svg"]` | Array of SVG URLs, relative or absolute; 1–10 entries (extras dropped with a warning; empty → default) |
 | `imageSizes` | `[[20, 5]]` | One `[width, height]` in px per image, same order as `images`; each side 2–80 |
 | `depthLayers` | 3 | 1–8 hidden depth slots objects can sit side by side in; 1 = flat 2D |
@@ -116,6 +117,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 | `packingFactor` | 0.6 | Used in the capacity estimate |
 | `landedSpeed` | 15 px/s | A falling object slower than this (after 0.25 s) counts as landed |
 | `freezeAfterMs` / `freezeSpeed` / `freezeSpin` | see config.js | A landed object below both speeds for this long becomes a fixed body (0 = never). See Performance |
+| `resizeDebounceMs` | 250 | An auto-width box reruns this long after the page stops resizing |
 | `settleTimeoutMs` | 8000 | Stop the loop this long after the last spawn even if some bodies are still awake |
 | `maxImages` / `minSide` / `maxSide` | 10 / 2 / 80 | Limits for `images` and `imageSizes` |
 
@@ -131,7 +133,8 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 
 - Out-of-range values clamp to the range and log one console warning each. Non-numeric values fall back to the default with a warning.
 - Missing or malformed JSON: show an inline error message inside the box, no crash.
-- Expose `window.loyaltyBox.load(settings)` so the same object can be passed in directly instead of fetched, and `window.loyaltyBox.replay(newSeed)` (same as the Replay button).
+- Expose `window.loyaltyBox.load(settings)` so the same object can be passed in directly instead of fetched, and `window.loyaltyBox.replay(newSeed)` (same as the Replay button: reruns with the settings panel's current values).
+- Validation warnings (clamped values, images that failed to load, capacity) are also listed under the settings panel, not just in the console.
 
 ## Physics and animation
 
@@ -292,7 +295,7 @@ Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to e
 - **Draw order:** back depth layer first, front last; within a layer, spawn order.
 - **Default asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip) at 20 × 5 px (4:1 viewBox, 40 × 10), so the demo works with no `images` set.
 - **Smiley:** `assets/smiley.svg`, a yellow smiley face drawn at 10 × 10 px. Its collider is still the rounded bounding box.
-- **Box:** 2 px dark border, light background, `overflow: hidden`.
+- **Box:** white background, no top or side borders, a 3 px navy bottom border as the floor, `overflow: hidden`. See Page layout.
 
 ## Config and edge cases
 
@@ -300,12 +303,27 @@ Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to e
 
 **Edge cases**
 
-- `count: 0`: render the empty box and a "0 objects" label; no loop. (The label says "objects" rather than "pencils" because the types are configurable. During a drop it reads "120 / 500 objects".)
+- `count: 0`: render the empty box and a "0 Points" label; no loop.
 - `count: 1`: single pencil falls, bounces, settles; loop stops.
 - `count` above box capacity: log the capacity warning, keep going (see Overflow behavior).
 - Pointer outside the box: cursor collider is off.
-- Replay button: tears down the world and reruns with the same seed, or a new seed on shift-click.
+- Replay button: tears down the world and reruns with the settings panel's current values and the same seed, or a new seed on shift-click.
 - Rapier fails to load: show an inline error in the box.
+
+## Page layout and settings panel
+
+The page is a single column with `1rem` padding on the body.
+
+1. **Heading:** "BRUNT Crew Rewards" as an `<h2>` above the box, bold and navy. The page `<title>` matches.
+2. **Box:** spans 100% of the page width (inside the padding) via `boxWidth: "auto"`, 400 px tall. No top or side borders, only the navy floor line; the top corners are slightly rounded.
+3. **Points bar:** under the box. Large, bold navy label that counts up as objects drop ("120 Points"), ending at the total ("500 Points"; "1 Point" when singular). Replay button on the right (shift-click for a new random drop).
+4. **Settings panel:** a card below with one field for every key in `data/settings.json`, built by `settings-form.js`:
+   - Numbers get number inputs, `true`/`false` gets a toggle switch, lists get comma-separated text (`images`: URLs; `imageSizes`: `20x5, 10x10`), anything else gets plain text (`boxWidth` takes `auto` or a number).
+   - Each field has a friendly label and a short hint. Keys without a friendly label use the key name.
+   - Edited fields are highlighted and marked "edited". The Reset button shows how many fields changed ("Reset 3 changes") and restores the JSON values.
+   - Replay (the main button, the panel's "Replay with these settings" button, or Enter in any field) reruns the drop with the panel's values and the current seed. A cleared field falls back to the `config.js` default.
+   - Warnings from the last run appear at the bottom left of the panel.
+5. **Source of truth:** `data/settings.json` is never written to. Edits live only in the page until reload. Reloading starts from the JSON again.
 
 ## Acceptance criteria
 
@@ -355,3 +373,7 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-09** Pencil is now **navy blue** (#1b2a5e body, #2c4189 highlight) and **20 × 5 px**; its SVG was redrawn on a 40 × 10 viewBox to match the 4:1 shape. Smiley is now **10 × 10 px**. Default `imageSizes` and the fallback size are `[20, 5]`.
 - **2026-12-09** Objects always drop from the **top center**: `spawnY` default is now **0** (was 0.5). Gravity rederives to 1,000 px/s², so first floor contact is still 1,017 ms after spawn.
 - **2026-12-09** Fixed the spawn height drifting upward: the pile-top tracker used to count any contact landing, including objects that stopped mid-air on the cursor or brushed a wall, which raised the spawn line for the rest of the run. Now only frozen objects count. Verified: every spawn starts at the top edge, with or without the cursor parked in the stream.
+- **2026-12-09** Page redesign: "BRUNT Crew Rewards" `<h2>` heading; box is full page width (new `boxWidth: "auto"`, the new default) and **400 px** tall (new default `boxHeight`); no top or side borders, navy floor line; `1rem` page padding; bold, large "N Points" label replaces "N objects" and counts up during the drop.
+- **2026-12-09** Settings panel: every key in `data/settings.json` is an editable field (`settings-form.js`). Edits are highlighted, can be reset, and apply on Replay. The JSON file stays the untouched source of truth.
+- **2026-12-09** `boxWidth` max raised to 4,000 px so wide screens can fill the page. An auto-width box reruns the same drop (same seed) after a resize (`resizeDebounceMs`). `scrollbar-gutter: stable` stops a scrollbar appearing from triggering a rerun.
+- **2026-12-09** `validate(input, autoWidth)` now resolves `"auto"` and returns its warnings in `cfg.warnings`; the page lists them under the settings panel.

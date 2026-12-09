@@ -1,7 +1,7 @@
 {
   "count": 500,
-  "boxWidth": 500,
-  "boxHeight": 500,
+  "boxWidth": "auto",
+  "boxHeight": 400,
   "images": ["assets/pencil.svg", "assets/smiley.svg"],
   "imageSizes": [[20, 5], [10, 10]],
   "depthLayers": 3,
