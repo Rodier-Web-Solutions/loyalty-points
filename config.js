@@ -48,7 +48,7 @@ export const DEFAULTS = {
 };
 
 // Every SVG in assets/, listed as a hint under the Images field.
-export const IMAGE_OPTIONS = ['assets/smiley.svg', 'assets/brunt-badge.svg', 'assets/pencil.svg'];
+export const IMAGE_OPTIONS = ['assets/boot.svg', 'assets/smiley.svg', 'assets/brunt-badge.svg', 'assets/pencil.svg'];
 
 // key: [min, max, integer?]
 const RANGES = {

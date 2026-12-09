@@ -6,7 +6,7 @@ Dec 8, 2026 · @Jess Rodier
 
 ## Overview
 
-Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own width (the height follows the SVG's aspect ratio); a 20 px wide navy pencil is the built-in fallback, and the demo settings drop 10 px smiley faces and 20 px orange BRUNT badges. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own width (the height follows the SVG's aspect ratio); a 20 px wide navy pencil is the built-in fallback, and the demo settings drop 16 px work boots and 20 px orange BRUNT badges. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
 
 The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
 
@@ -39,7 +39,8 @@ loyalty-box/
   settings-form.js  # editable settings panel built from data/settings.json
   assets/
     pencil.svg      # fallback object (navy, 20 px wide → 20 × 5) when no images are set or none load
-    smiley.svg      # smiley face, 10 px wide in the demo settings
+    boot.svg        # tan work boot with an orange sole tab, 16 px wide (16 × 11.2) in the demo settings
+    smiley.svg      # smiley face (not in the demo settings)
     brunt-badge.svg # BRUNT badge shape, solid orange, no text; 20 px wide (20 × 12.4) in the demo settings
   data/settings.json
   SPEC.md           # this file
@@ -64,8 +65,8 @@ The JSON file is the settings object. Only `count` is required; any other key ov
   "count": 500,
   "boxWidth": "auto",
   "boxHeight": 400,
-  "images": ["assets/smiley.svg", "assets/brunt-badge.svg"],
-  "imageSizes": [10, 20],
+  "images": ["assets/boot.svg", "assets/brunt-badge.svg"],
+  "imageSizes": [16, 20],
   "depthLayers": 3,
   "spawnY": 0,
   "spawnSpread": 20,
@@ -179,7 +180,7 @@ The box behaves as if it has a little depth, so up to `depthLayers` pencils (def
 - Pencils collide only with pencils in their own layer, via Rapier collision groups. Every pencil still hits the floor, walls, and cursor.
 - Result: piles overlap and interleave visually, so pencils look like they rest partly on and between each other instead of forming one flat 2D stack.
 - Draw order is back layer first, front layer last, so overlaps read correctly. No size change, blur, or shading by layer; it must look flat.
-- Capacity multiplies by the layer count. With the demo images (10 × 10 smiley at 100 px², 20 × 12.4 badge at 248 px²) and 3 layers the box holds roughly 2,600; the capacity notice warns when the count is higher.
+- Capacity multiplies by the layer count. With the demo images (16 × 11.2 boot at 179 px², 20 × 12.4 badge at 248 px²) and 3 layers the box holds roughly 2,100; the capacity notice warns when the count is higher.
 - `depthLayers: 1` gives a pure 2D pile.
 
 **Collision group bits**
@@ -255,7 +256,7 @@ When `interactive` is true, the pointer acts as an invisible round bumper that f
 
 ## Performance and box capacity
 
-Object widths come straight from `imageSizes` and heights from each SVG's aspect ratio; nothing else auto-scales. With the demo images (10 px smiley, 20 px badge) and 3 depth layers, the box holds roughly 2,600 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
+Object widths come straight from `imageSizes` and heights from each SVG's aspect ratio; nothing else auto-scales. With the demo images (16 px boot, 20 px badge) and 3 depth layers, the box holds roughly 2,100 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
 
 **Capacity estimate**
 
@@ -263,7 +264,7 @@ Object widths come straight from `imageSizes` and heights from each SVG's aspect
 capacity \approx \frac{0.6 \cdot boxWidth \cdot boxHeight \cdot depthLayers}{average(width \cdot height)}
 ```
 
-0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: the demo smiley (100 px²) and badge (248 px²) average 174 px², so 3 layers hold roughly 2,600.
+0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: the demo boot (179 px²) and badge (248 px²) average about 214 px², so 3 layers hold roughly 2,100.
 
 **Overflow behavior**
 
@@ -295,7 +296,8 @@ Each entry in `images` is an SVG drawn at its `imageSizes` width; the height is 
 - **SVGs without width/height attributes:** some browsers decode them at 0 × 0. When fetching, read the `viewBox` and add `width`/`height` before decoding if they're missing.
 - **Draw order:** back depth layer first, front last; within a layer, spawn order.
 - **Fallback asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip), 20 px wide → 20 × 5 px (4:1 viewBox, 40 × 10). Used when no `images` are set or none load; not in the demo settings.
-- **Smiley:** `assets/smiley.svg`, a yellow smiley face, 10 px wide (square) in the demo. Its collider is still the rounded bounding box.
+- **Boot:** `assets/boot.svg`, a simple side view of a BRUNT wedge work boot (tan leather, dark laces and eyelets, brown welt, cream wedge sole with the orange tab; 160 × 112 viewBox), 16 px wide → 16 × 11.2 in the demo. Its collider is the rounded bounding box.
+- **Smiley:** `assets/smiley.svg`, a yellow smiley face (square). Available, not in the demo settings.
 - **BRUNT badge:** `assets/brunt-badge.svg`, the BRUNT logo badge as one solid orange shape (no wordmark, no ® mark; 1080 × 672 viewBox), 20 px wide → 20 × 12.4 in the demo.
 - **Available images hint:** `IMAGE_OPTIONS` in `config.js` lists every SVG in `assets/`; the settings panel shows it under the Images field. Add new assets there.
 - **Box:** white background, no top or side borders, a 3 px navy bottom border as the floor, `overflow: hidden`. See Page layout.
@@ -385,3 +387,4 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-09** Default drop is now the smiley (10 px) and the BRUNT badge (20 px). The pencil leaves the demo settings but stays the built-in fallback asset.
 - **2026-12-09** `imageSizes` is width-only: one number per image (e.g. `[10, 20]`), and the height follows each SVG's aspect ratio. Old `[w, h]` pairs still load, using the width. The settings field is now "Image widths".
 - **2026-12-09** The Images field's hint lists every available asset path (`IMAGE_OPTIONS` in `config.js`).
+- **2026-12-09** Added `assets/boot.svg`, a simple BRUNT work boot with the orange sole tab. It replaces the smiley in the default drop at 16 px wide (boot + badge); the smiley stays available. Capacity with the defaults is now roughly 2,100.

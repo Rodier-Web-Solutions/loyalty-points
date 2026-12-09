@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 112" width="160" height="112">
+  <!-- pull tab -->
+  <path fill="#5e3a22" d="M3 21 C1 21 0.5 22 0.8 24 L2 52 L6 52 L7 22 Z"/>
+  <!-- leather upper -->
+  <path fill="#a8783f" d="M9 19 C20 14 32 9 42 6 L60 0.5 C64 0 66 2 66 4 L104 58 L107 69 C125 69 140 70 148 73 C154 76 156 82 156 89 L3 89 L3 23 C3 20 6 19 9 19 Z"/>
+  <!-- collar padding -->
+  <path fill="none" stroke="#1c1c1c" stroke-width="1.6" stroke-linecap="round" d="M9 19 C20 14 32 9 42 6 L60 0.5"/>
+  <!-- seams -->
+  <g fill="none" stroke="#7d5628" stroke-width="0.8">
+    <path d="M3 60 C24 60 40 70 44 89"/>
+    <path d="M70 89 C70 78 80 71 107 69"/>
+    <path d="M42 6 C46 30 62 50 104 58"/>
+  </g>
+  <!-- moc toe stitching -->
+  <path fill="none" stroke="#efe4cc" stroke-width="0.8" stroke-dasharray="1.6 1" d="M107 69.5 C125 69.5 139 71 148 74.5"/>
+  <!-- logo patch -->
+  <rect x="77" y="75" width="20" height="5" rx="1.2" fill="#8a5f30"/>
+  <!-- laces -->
+  <path fill="none" stroke="#4a2c18" stroke-width="1.3" stroke-linejoin="round" d="M54 16 L66 20 L58 28 L70 33 L65 40 L77 45 L74 48.5 L87 52 L83.5 55.5 L96 58 L94.5 59.5"/>
+  <!-- hooks and eyelets -->
+  <g fill="#161616">
+    <rect x="51.5" y="14.5" width="5" height="3" rx="0.8"/>
+    <rect x="55.5" y="26.5" width="5" height="3" rx="0.8"/>
+    <circle cx="65" cy="40" r="1.6"/>
+    <circle cx="74" cy="48.5" r="1.6"/>
+    <circle cx="83.5" cy="55.5" r="1.6"/>
+    <circle cx="94.5" cy="59.5" r="1.6"/>
+  </g>
+  <!-- welt -->
+  <rect x="1.5" y="88.5" width="156.5" height="6" rx="1" fill="#6b3b22"/>
+  <path fill="none" stroke="#efe4cc" stroke-width="0.6" stroke-dasharray="1.6 1" d="M3 91.5 H156.5"/>
+  <!-- wedge sole -->
+  <path fill="#ece1c8" d="M1.5 94.5 H158.5 V100 L153 106 L150 110.5 H2.5 Z"/>
+  <path fill="none" stroke="#d3c6aa" stroke-width="0.6" d="M2 103 H152"/>
+  <!-- orange heel/toe tab -->
+  <rect x="119" y="107" width="9.5" height="3.5" rx="0.6" fill="#e8591c"/>
+</svg>
