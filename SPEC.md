@@ -314,7 +314,7 @@ Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to e
 
 The page is a single column with `1rem` padding on the body.
 
-1. **Heading:** "BRUNT Crew Rewards" as an `<h2>` above the box, bold and navy. The page `<title>` matches.
+1. **Heading:** "Loyalty Rewards" as an `<h2>` above the box, bold and navy. The page `<title>` matches.
 2. **Box:** spans 100% of the page width (inside the padding) via `boxWidth: "auto"`, 400 px tall. No top or side borders, only the navy floor line; the top corners are slightly rounded.
 3. **Points bar:** under the box. Large, bold navy label that counts up as objects drop ("120 Points"), ending at the total ("500 Points"; "1 Point" when singular). Replay button on the right (shift-click for a new random drop).
 4. **Settings panel:** a card below with one field for every key in `data/settings.json`, built by `settings-form.js`:
@@ -377,3 +377,4 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-09** Settings panel: every key in `data/settings.json` is an editable field (`settings-form.js`). Edits are highlighted, can be reset, and apply on Replay. The JSON file stays the untouched source of truth.
 - **2026-12-09** `boxWidth` max raised to 4,000 px so wide screens can fill the page. An auto-width box reruns the same drop (same seed) after a resize (`resizeDebounceMs`). `scrollbar-gutter: stable` stops a scrollbar appearing from triggering a rerun.
 - **2026-12-09** `validate(input, autoWidth)` now resolves `"auto"` and returns its warnings in `cfg.warnings`; the page lists them under the settings panel.
+- **2026-12-09** Heading renamed from "BRUNT Crew Rewards" to "Loyalty Rewards" (page `<title>` too), so the demo is brand-neutral.

@@ -14,7 +14,7 @@ Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tin
 
 ## Files
 
-- `index.html`, `style.css`: "BRUNT Crew Rewards" heading, full-width box, "N Points" label, Replay button (shift-click = new seed), settings panel
+- `index.html`, `style.css`: "Loyalty Rewards" heading, full-width box, "N Points" label, Replay button (shift-click = new seed), settings panel
 - `config.js`: `DEFAULTS` (every tunable number) + `validate()` (merge, clamp, warn)
 - `main.js`: loads `data/settings.json`, builds the settings panel, loads Rapier + sprites, runs the fixed-step loop, pointer wiring, resize rerun, `window.loyaltyBox`
 - `settings-form.js`: one editable field per JSON key; highlights edits, resets, `read()` returns the edited settings
