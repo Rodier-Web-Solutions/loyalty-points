@@ -62,7 +62,7 @@ async function load(settings) {
     if (cfg.seed == null) cfg.seed = randomSeed();
     box.style.width = `${cfg.boxWidth}px`;
     box.style.height = `${cfg.boxHeight}px`;
-    const fallback = { url: DEFAULTS.images[0], size: DEFAULTS.imageSizes[0] };
+    const fallback = { url: DEFAULTS.images[0], size: DEFAULTS.imageSizes[0] } // width only;
     let types;
     try {
       [, types] = await Promise.all([getRapier(), loadSprites(cfg.images, cfg.imageSizes, window.devicePixelRatio || 1, fallback)]);

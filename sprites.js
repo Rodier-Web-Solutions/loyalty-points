@@ -1,4 +1,5 @@
 // Loads each SVG once and rasterizes it to an offscreen canvas at its display size × devicePixelRatio.
+// Each size is a width in px; the height follows the SVG's own aspect ratio.
 
 // Returns [{ url, w, h, reach, sprite }] for every image that loaded; failed ones are dropped with a warning.
 export async function loadSprites(urls, sizes, dpr, fallback) {
@@ -18,8 +19,9 @@ export async function loadSprites(urls, sizes, dpr, fallback) {
   return types;
 }
 
-async function rasterize(url, [w, h], dpr) {
+async function rasterize(url, w, dpr) {
   const img = await loadImage(url);
+  const h = img.naturalWidth && img.naturalHeight ? (w * img.naturalHeight) / img.naturalWidth : w;
   const sprite = document.createElement('canvas');
   sprite.width = Math.max(1, Math.round(w * dpr));
   sprite.height = Math.max(1, Math.round(h * dpr));

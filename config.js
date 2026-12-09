@@ -4,7 +4,7 @@ export const DEFAULTS = {
   boxWidth: 'auto', // 'auto' = fill the width of the page
   boxHeight: 400,
   images: ['assets/pencil.svg'],
-  imageSizes: [[20, 5]],
+  imageSizes: [20], // px width per image; height follows each SVG's aspect ratio
   depthLayers: 3,
   spawnY: 0, // top edge of the box
   spawnSpread: 20,
@@ -46,6 +46,9 @@ export const DEFAULTS = {
   minSide: 2,
   maxSide: 80,
 };
+
+// Every SVG in assets/, listed as a hint under the Images field.
+export const IMAGE_OPTIONS = ['assets/smiley.svg', 'assets/brunt-badge.svg', 'assets/pencil.svg'];
 
 // key: [min, max, integer?]
 const RANGES = {
@@ -111,16 +114,14 @@ export function validate(input, autoWidth = 500) {
   }
   const sizes = Array.isArray(cfg.imageSizes) ? cfg.imageSizes : [];
   cfg.imageSizes = images.map((url, i) => {
-    const s = sizes[i];
-    if (!Array.isArray(s) || s.length !== 2 || !s.every((n) => Number.isFinite(Number(n)))) {
-      warn(`no valid size for ${url}; using [${DEFAULTS.imageSizes[0]}]`);
-      return [...DEFAULTS.imageSizes[0]];
+    const w = Number(Array.isArray(sizes[i]) ? sizes[i][0] : sizes[i]); // an old [w, h] pair keeps its width
+    if (sizes[i] == null || sizes[i] === '' || !Number.isFinite(w)) {
+      warn(`no valid width for ${url}; using ${DEFAULTS.imageSizes[0]}`);
+      return DEFAULTS.imageSizes[0];
     }
-    return s.map((n) => {
-      const c = Math.min(cfg.maxSide, Math.max(cfg.minSide, Number(n)));
-      if (c !== Number(n)) warn(`size ${n} for ${url} is outside ${cfg.minSide}–${cfg.maxSide}; using ${c}`);
-      return c;
-    });
+    const c = Math.min(cfg.maxSide, Math.max(cfg.minSide, w));
+    if (c !== w) warn(`width ${w} for ${url} is outside ${cfg.minSide}–${cfg.maxSide}; using ${c}`);
+    return c;
   });
   cfg.images = images;
   cfg.warnings = warnings;

@@ -21,7 +21,7 @@ Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tin
 - `physics.js`: Rapier world, walls, spawn pacing and order, falling → landed groups, cursor bumper, settle check
 - `renderer.js`: draws each body (`setTransform` + `drawImage`), back depth layer first
 - `sprites.js`: fetches each SVG, fixes a missing width/height, rasterizes once per type
-- `assets/`: `pencil.svg` (default, navy, 20×5), `smiley.svg` (10×10)
+- `assets/`: `smiley.svg` and `brunt-badge.svg` (the default drop), `pencil.svg` (built-in fallback, navy). Sizes are widths only; height follows each SVG's aspect ratio. List every asset in `IMAGE_OPTIONS` (`config.js`) so it shows in the Images hint
 - `data/settings.json`: the default settings; the source of truth (the page never writes to it)
 
 ## Rules

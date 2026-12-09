@@ -6,7 +6,7 @@ Dec 8, 2026 · @Jess Rodier
 
 ## Overview
 
-Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own size; a 20 × 5 px navy pencil is the default, and the demo settings drop pencils and 10 × 10 px smiley faces. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own width (the height follows the SVG's aspect ratio); a 20 px wide navy pencil is the built-in fallback, and the demo settings drop 10 px smiley faces and 20 px orange BRUNT badges. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
 
 The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
 
@@ -38,8 +38,9 @@ loyalty-box/
   sprites.js        # loads each SVG and rasterizes it to an offscreen canvas
   settings-form.js  # editable settings panel built from data/settings.json
   assets/
-    pencil.svg      # default object (navy, 20 × 5) so the demo works with no images set
-    smiley.svg      # 10 × 10 smiley face, used by the demo settings
+    pencil.svg      # fallback object (navy, 20 px wide → 20 × 5) when no images are set or none load
+    smiley.svg      # smiley face, 10 px wide in the demo settings
+    brunt-badge.svg # BRUNT badge shape, solid orange, no text; 20 px wide (20 × 12.4) in the demo settings
   data/settings.json
   SPEC.md           # this file
   CLAUDE.md         # working notes for Claude
@@ -63,8 +64,8 @@ The JSON file is the settings object. Only `count` is required; any other key ov
   "count": 500,
   "boxWidth": "auto",
   "boxHeight": 400,
-  "images": ["assets/pencil.svg", "assets/smiley.svg"],
-  "imageSizes": [[20, 5], [10, 10]],
+  "images": ["assets/smiley.svg", "assets/brunt-badge.svg"],
+  "imageSizes": [10, 20],
   "depthLayers": 3,
   "spawnY": 0,
   "spawnSpread": 20,
@@ -86,7 +87,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 | `count` | required | Total objects across all images. Floor decimals; below 0 → 0; above 4,000 → 4,000 with a warning. Missing or non-numeric → inline error |
 | `boxWidth` / `boxHeight` | `"auto"` / 400 px | Width: `"auto"` (fill the page width) or 100–4,000 px. Height: 100–2,000 px. An auto-width box reruns the same drop when the page is resized |
 | `images` | `["assets/pencil.svg"]` | Array of SVG URLs, relative or absolute; 1–10 entries (extras dropped with a warning; empty → default) |
-| `imageSizes` | `[[20, 5]]` | One `[width, height]` in px per image, same order as `images`; each side 2–80 |
+| `imageSizes` | `[20]` | One width in px per image, same order as `images`; 2–80. The height follows each SVG's own aspect ratio. An old `[width, height]` pair is still read, using only its width |
 | `depthLayers` | 3 | 1–8 hidden depth slots objects can sit side by side in; 1 = flat 2D |
 | `spawnY` | 0 | Spawn height as a fraction of box height from the top; 0 = the top edge, 0.5 = halfway down. 0–0.95 |
 | `spawnSpread` | 20 px | Max random offset left or right of center at spawn. 0–1,000 |
@@ -126,7 +127,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 - Each image type gets `floor(count ÷ n)` objects. The leftover (count mod n) goes one each to randomly chosen types, using the seeded RNG.
 - Example: 250 across 3 images → 83 / 83 / 83, plus 1 extra to a random type.
 - Spawn order alternates through the types round-robin (A, B, C, A, B, C…), skipping any type that has run out.
-- `imageSizes` shorter than `images` (or an invalid entry): missing entries fall back to `[20, 5]` with a warning. Extra entries are ignored.
+- `imageSizes` shorter than `images` (or an invalid entry): missing entries fall back to a width of 20 with a warning. Extra entries are ignored.
 - The split happens over the types that actually loaded (failed images are dropped first).
 
 **Validation**
@@ -138,7 +139,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 
 ## Physics and animation
 
-Gravity is derived from the fall time, so changing `fallTimeMs` alone retimes the whole drop. Each object is a rigid rounded rectangle sized from its `imageSizes` entry, colliding with the walls, floor, and other objects. For non-rectangular SVGs the collider is the bounding box, which is close enough at these sizes.
+Gravity is derived from the fall time, so changing `fallTimeMs` alone retimes the whole drop. Each object is a rigid rounded rectangle sized from its `imageSizes` width and the SVG's aspect ratio, colliding with the walls, floor, and other objects. For non-rectangular SVGs the collider is the bounding box, which is close enough at these sizes.
 
 **Gravity from fall time**
 
@@ -178,7 +179,7 @@ The box behaves as if it has a little depth, so up to `depthLayers` pencils (def
 - Pencils collide only with pencils in their own layer, via Rapier collision groups. Every pencil still hits the floor, walls, and cursor.
 - Result: piles overlap and interleave visually, so pencils look like they rest partly on and between each other instead of forming one flat 2D stack.
 - Draw order is back layer first, front layer last, so overlaps read correctly. No size change, blur, or shading by layer; it must look flat.
-- Capacity multiplies by the layer count. With the demo sizes (20 × 5 and 10 × 10, both 100 px²) and 3 layers the box holds roughly 4,500, so 4,000 just fit.
+- Capacity multiplies by the layer count. With the demo images (10 × 10 smiley at 100 px², 20 × 12.4 badge at 248 px²) and 3 layers the box holds roughly 2,600; the capacity notice warns when the count is higher.
 - `depthLayers: 1` gives a pure 2D pile.
 
 **Collision group bits**
@@ -254,7 +255,7 @@ When `interactive` is true, the pointer acts as an invisible round bumper that f
 
 ## Performance and box capacity
 
-Object sizes come straight from `imageSizes`; nothing auto-scales. With the demo sizes (20 × 5 and 10 × 10) and 3 depth layers, the box holds roughly 4,500 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
+Object widths come straight from `imageSizes` and heights from each SVG's aspect ratio; nothing else auto-scales. With the demo images (10 px smiley, 20 px badge) and 3 depth layers, the box holds roughly 2,600 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
 
 **Capacity estimate**
 
@@ -262,7 +263,7 @@ Object sizes come straight from `imageSizes`; nothing auto-scales. With the demo
 capacity \approx \frac{0.6 \cdot boxWidth \cdot boxHeight \cdot depthLayers}{average(width \cdot height)}
 ```
 
-0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: sizes `[[15, 4], [6, 6], [10, 10]]` average about 65 px², so 3 layers hold roughly 6,900.
+0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: the demo smiley (100 px²) and badge (248 px²) average 174 px², so 3 layers hold roughly 2,600.
 
 **Overflow behavior**
 
@@ -283,7 +284,7 @@ capacity \approx \frac{0.6 \cdot boxWidth \cdot boxHeight \cdot depthLayers}{ave
 
 ## Images
 
-Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to exactly that width and height. `sprites.js` loads them all in parallel before the drop starts.
+Each entry in `images` is an SVG drawn at its `imageSizes` width; the height is width × the SVG's height ÷ width (from its `width`/`height`, or its viewBox when those are missing), so it is never stretched. `sprites.js` loads them all in parallel before the drop starts.
 
 1. `fetch` the SVG text; if `width`/`height` are missing, copy them from the `viewBox`; make a Blob URL, set it as an `Image` `src`, and await `img.decode()`. If `fetch` is blocked by CORS, fall back to setting the original URL as `src` directly. An HTTP error or non-SVG response drops the type.
 2. Draw it onto an offscreen canvas of width × `devicePixelRatio` by height × `devicePixelRatio`.
@@ -293,8 +294,10 @@ Each entry in `images` is an SVG drawn at its `imageSizes` entry, stretched to e
 - **Other sites' SVGs:** drawing works without CORS (it only blocks reading pixels back, which this never does). The host still has to allow the request.
 - **SVGs without width/height attributes:** some browsers decode them at 0 × 0. When fetching, read the `viewBox` and add `width`/`height` before decoding if they're missing.
 - **Draw order:** back depth layer first, front last; within a layer, spawn order.
-- **Default asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip) at 20 × 5 px (4:1 viewBox, 40 × 10), so the demo works with no `images` set.
-- **Smiley:** `assets/smiley.svg`, a yellow smiley face drawn at 10 × 10 px. Its collider is still the rounded bounding box.
+- **Fallback asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip), 20 px wide → 20 × 5 px (4:1 viewBox, 40 × 10). Used when no `images` are set or none load; not in the demo settings.
+- **Smiley:** `assets/smiley.svg`, a yellow smiley face, 10 px wide (square) in the demo. Its collider is still the rounded bounding box.
+- **BRUNT badge:** `assets/brunt-badge.svg`, the BRUNT logo badge as one solid orange shape (no wordmark, no ® mark; 1080 × 672 viewBox), 20 px wide → 20 × 12.4 in the demo.
+- **Available images hint:** `IMAGE_OPTIONS` in `config.js` lists every SVG in `assets/`; the settings panel shows it under the Images field. Add new assets there.
 - **Box:** white background, no top or side borders, a 3 px navy bottom border as the floor, `overflow: hidden`. See Page layout.
 
 ## Config and edge cases
@@ -318,7 +321,7 @@ The page is a single column with `1rem` padding on the body.
 2. **Box:** spans 100% of the page width (inside the padding) via `boxWidth: "auto"`, 400 px tall. No top or side borders, only the navy floor line; the top corners are slightly rounded.
 3. **Points bar:** under the box. Large, bold navy label that counts up as objects drop ("120 Points"), ending at the total ("500 Points"; "1 Point" when singular). Replay button on the right (shift-click for a new random drop).
 4. **Settings panel:** a card below with one field for every key in `data/settings.json`, built by `settings-form.js`:
-   - Numbers get number inputs, `true`/`false` gets a toggle switch, lists get comma-separated text (`images`: URLs; `imageSizes`: `20x5, 10x10`), anything else gets plain text (`boxWidth` takes `auto` or a number).
+   - Numbers get number inputs, `true`/`false` gets a toggle switch, lists get comma-separated text (`images`: URLs, with the available asset paths listed under the field; `imageSizes`: widths like `10, 20`), anything else gets plain text (`boxWidth` takes `auto` or a number).
    - Each field has a friendly label and a short hint. Keys without a friendly label use the key name.
    - Edited fields are highlighted and marked "edited". The Reset button shows how many fields changed ("Reset 3 changes") and restores the JSON values.
    - Replay (the main button, the panel's "Replay with these settings" button, or Enter in any field) reruns the drop with the panel's values and the current seed. A cleared field falls back to the `config.js` default.
@@ -332,7 +335,7 @@ The build is done when every box below checks out in Chrome and Safari.
 Status 2026-12-08: checked in Chrome on the dev machine (live page plus headless sim runs). **Safari not tested yet.** Cursor deflection was checked by driving the sim's cursor in code, not by hand.
 
 - [x] `npx serve .` then opening the page runs the animation with no console errors
-- [x] With no `images` set, pencils fall; with 3 SVGs and sizes `[[15, 4], [6, 6], [10, 10]]`, all three appear at those sizes
+- [x] With no `images` set, pencils fall; with 3 SVGs and widths `[15, 6, 10]`, all three appear at those widths with their own aspect ratios
 - [x] With 3 images and `count: 250`, the types split 83 / 83 / 84 (or similar) and alternate as they fall
 - [x] Objects spawn at the top center and build a mound with sloped sides, not a tower
 - [x] With `count: 1`, the object first touches the floor 1 s ± 50 ms after spawning
@@ -378,3 +381,7 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-09** `boxWidth` max raised to 4,000 px so wide screens can fill the page. An auto-width box reruns the same drop (same seed) after a resize (`resizeDebounceMs`). `scrollbar-gutter: stable` stops a scrollbar appearing from triggering a rerun.
 - **2026-12-09** `validate(input, autoWidth)` now resolves `"auto"` and returns its warnings in `cfg.warnings`; the page lists them under the settings panel.
 - **2026-12-09** Heading renamed from "BRUNT Crew Rewards" to "Loyalty Rewards" (page `<title>` too), so the demo is brand-neutral.
+- **2026-12-09** Added `assets/brunt-badge.svg`: the BRUNT logo badge as one filled orange shape, without the wordmark or ® mark. Available as an image; not added to the default settings.
+- **2026-12-09** Default drop is now the smiley (10 px) and the BRUNT badge (20 px). The pencil leaves the demo settings but stays the built-in fallback asset.
+- **2026-12-09** `imageSizes` is width-only: one number per image (e.g. `[10, 20]`), and the height follows each SVG's aspect ratio. Old `[w, h]` pairs still load, using the width. The settings field is now "Image widths".
+- **2026-12-09** The Images field's hint lists every available asset path (`IMAGE_OPTIONS` in `config.js`).

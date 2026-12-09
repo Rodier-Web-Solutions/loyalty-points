@@ -1,13 +1,14 @@
 // Editable fields for every key in data/settings.json. The JSON stays the source of truth:
 // the form starts from it, highlights edits, and read() returns the edited settings for the next run.
+import { IMAGE_OPTIONS } from './config.js';
 
 // key: [label, hint]. Keys not listed here still get a field, labelled with the key itself.
 const LABELS = {
   count: ['Points', 'Objects to drop, 0–4,000'],
   boxWidth: ['Box width', 'px, or "auto" to fill the page'],
   boxHeight: ['Box height', 'px'],
-  images: ['Images', 'SVG URLs, comma-separated'],
-  imageSizes: ['Image sizes', 'Width x height per image, e.g. 20x5, 10x10'],
+  images: ['Images', `SVG URLs, comma-separated. Available: ${IMAGE_OPTIONS.join(', ')}`],
+  imageSizes: ['Image widths', 'px width per image, e.g. 10, 20; height follows each SVG'],
   depthLayers: ['Depth layers', '1–8 piles side by side'],
   spawnY: ['Drop height', '0 = top, 0.5 = halfway'],
   spawnSpread: ['Drop spread', 'px either side of center'],
@@ -28,13 +29,13 @@ const LABELS = {
 const kindOf = (v) =>
   typeof v === 'boolean' ? 'bool'
   : typeof v === 'number' ? 'number'
-  : Array.isArray(v) && v.length && v.every(Array.isArray) ? 'sizes'
+  : Array.isArray(v) && v.length && v.every((n) => typeof n === 'number') ? 'numbers'
   : Array.isArray(v) ? 'list'
   : 'text';
 
 const format = {
   number: (v) => String(v),
-  sizes: (v) => v.map((s) => s.join('x')).join(', '),
+  numbers: (v) => v.join(', '),
   list: (v) => v.join(', '),
   text: (v) => (v == null ? '' : String(v)),
 };
@@ -42,7 +43,7 @@ const format = {
 const split = (s) => s.split(',').map((p) => p.trim()).filter(Boolean);
 const parse = {
   number: (s) => (s.trim() === '' ? undefined : Number(s)),
-  sizes: (s) => split(s).map((p) => p.split(/\s*[x×*]\s*|\s+/i).map(Number)),
+  numbers: (s) => split(s).map(Number),
   list: split,
   text: (s) => {
     const t = s.trim();
