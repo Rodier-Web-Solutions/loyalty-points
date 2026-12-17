@@ -23,6 +23,7 @@ Then open the printed URL (add `?debug` for FPS, body counts, landed/falling tin
 - `sprites.js`: fetches each SVG, fixes a missing width/height, rasterizes once per type
 - `assets/`: `smiley.svg` and `boot.svg` (the default drop), `confetti.svg` (available), `pencil.svg` (built-in fallback, navy). Sizes are widths only; height follows each SVG's aspect ratio. List every asset in `IMAGE_OPTIONS` (`config.js`) with its starting width so it shows as a checkbox in the settings panel
 - `data/settings.json`: the default settings; the source of truth (the page never writes to it)
+- `README.md`: public overview (a rewards visual for loyalty programs, with a live settings panel), run and config basics
 
 ## Rules
 

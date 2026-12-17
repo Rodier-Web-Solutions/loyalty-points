@@ -43,6 +43,7 @@ loyalty-box/
     boot.svg        # tan work boot with an orange sole tab, 30 px wide (30 × 21) in the demo settings
     confetti.svg    # solid orange BRUNT badge shape, no text (not in the demo settings)
   data/settings.json
+  README.md         # what it is, how to run and configure it
   SPEC.md           # this file
   CLAUDE.md         # working notes for Claude
   .claude/launch.json  # local dev server (npx serve on port 5173)
@@ -394,3 +395,4 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-16** `assets/brunt-badge.svg` renamed to `assets/confetti.svg`.
 - **2026-12-16** Default drop is the smiley and the boot, both 30 px wide. Capacity is roughly 940 in a 1,000 px wide box (about 470 at 500 px).
 - **2026-12-16** "Loyalty" renamed to "Rewards": project name Rewards Box, heading and page title "Rewards" (not "Rewards Rewards"), global `window.rewardsBox`, console prefix `[rewards-box]`, launch config `rewards-box`. The folder `loyalty-box/` and the GitHub repo keep their names.
+- **2026-12-16** Added `README.md`: presents the project as a rewards visual for loyalty programs whose demo page lets visitors adjust the whole experience, plus run and config basics.
