@@ -169,6 +169,76 @@ code {
   grid-column: 1 / -1;
 }
 
+/* Image picker: one row per available image */
+
+.field-images {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field-images legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+}
+
+.image-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.image-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fafbfc;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.image-option.is-on {
+  border-color: var(--navy-2);
+  background: var(--tint);
+}
+
+.image-option input[type='checkbox'] {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--navy-2);
+  cursor: pointer;
+}
+
+.image-option img {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.image-name {
+  min-width: 4.5rem;
+  font-weight: 600;
+}
+
+.field .image-option input[type='number'] {
+  width: 4.5rem;
+  padding: 0.35rem 0.5rem;
+}
+
+.image-option input[type='number']:disabled {
+  opacity: 0.45;
+}
+
+.image-unit {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .field-label {
   font-size: 0.75rem;
   font-weight: 700;
@@ -214,7 +284,7 @@ code {
 }
 
 .field.is-changed input[type='text'],
-.field.is-changed input[type='number'] {
+.field.is-changed > input[type='number'] {
   border-color: var(--navy-2);
   background: var(--tint);
 }

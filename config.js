@@ -1,4 +1,4 @@
-// Defaults for every setting. data/settings.json (or loyaltyBox.load()) overrides any key.
+// Defaults for every setting. data/settings.json (or rewardsBox.load()) overrides any key.
 export const DEFAULTS = {
   count: null, // required
   boxWidth: 'auto', // 'auto' = fill the width of the page
@@ -47,8 +47,13 @@ export const DEFAULTS = {
   maxSide: 80,
 };
 
-// Every SVG in assets/, listed as a hint under the Images field.
-export const IMAGE_OPTIONS = ['assets/boot.svg', 'assets/smiley.svg', 'assets/brunt-badge.svg', 'assets/pencil.svg'];
+// Every SVG in assets/, shown as a checkbox in the settings panel. width = px used when it's first ticked.
+export const IMAGE_OPTIONS = [
+  { url: 'assets/smiley.svg', width: 30 },
+  { url: 'assets/boot.svg', width: 30 },
+  { url: 'assets/confetti.svg', width: 30 },
+  { url: 'assets/pencil.svg', width: 20 },
+];
 
 // key: [min, max, integer?]
 const RANGES = {
@@ -79,7 +84,7 @@ export function validate(input, autoWidth = 500) {
   const warnings = [];
   const warn = (msg) => {
     warnings.push(msg);
-    console.warn(`[loyalty-box] ${msg}`);
+    console.warn(`[rewards-box] ${msg}`);
   };
   const cfg = { ...DEFAULTS, ...input };
   if (cfg.boxWidth === 'auto') cfg.boxWidth = autoWidth;

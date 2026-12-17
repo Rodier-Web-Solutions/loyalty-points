@@ -1,4 +1,4 @@
-// Loads settings, wires physics + renderer + settings form, runs the fixed-step loop. Exposes window.loyaltyBox.
+// Loads settings, wires physics + renderer + settings form, runs the fixed-step loop. Exposes window.rewardsBox.
 import { DEFAULTS, validate } from './config.js';
 import { loadSprites } from './sprites.js';
 import { createSim } from './physics.js';
@@ -77,10 +77,10 @@ async function load(settings) {
     const capacity = Math.floor((cfg.packingFactor * cfg.boxWidth * cfg.boxHeight * cfg.depthLayers) / area);
     if (cfg.count > capacity) {
       warnings.push(`${cfg.count} objects may overflow this box (about ${capacity} fit).`);
-      console.warn(`[loyalty-box] count ${cfg.count} exceeds the estimated box capacity of ${capacity}`);
+      console.warn(`[rewards-box] count ${cfg.count} exceeds the estimated box capacity of ${capacity}`);
     }
     showNotices(warnings);
-    console.info(`[loyalty-box] seed ${cfg.seed}`);
+    console.info(`[rewards-box] seed ${cfg.seed}`);
 
     run = { cfg, types, input: { ...settings, seed: cfg.seed } };
     start();
@@ -175,7 +175,7 @@ window.addEventListener('resize', () => {
   }, DEFAULTS.resizeDebounceMs);
 });
 
-window.loyaltyBox = { load, replay };
+window.rewardsBox = { load, replay };
 
 fetch('data/settings.json')
   .then((res) => {

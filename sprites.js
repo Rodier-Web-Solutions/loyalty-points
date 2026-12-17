@@ -6,14 +6,14 @@ export async function loadSprites(urls, sizes, dpr, fallback) {
   const results = await Promise.all(
     urls.map((url, i) =>
       rasterize(url, sizes[i], dpr).catch((err) => {
-        console.warn(`[loyalty-box] could not load ${url}; dropping it (${err.message})`);
+        console.warn(`[rewards-box] could not load ${url}; dropping it (${err.message})`);
         return null;
       }),
     ),
   );
   const types = results.filter(Boolean);
   if (!types.length) {
-    console.warn('[loyalty-box] no images loaded; using the default');
+    console.warn('[rewards-box] no images loaded; using the default');
     types.push(await rasterize(fallback.url, fallback.size, dpr));
   }
   return types;

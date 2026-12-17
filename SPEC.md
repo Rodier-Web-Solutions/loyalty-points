@@ -1,12 +1,12 @@
-# Loyalty Box — Component Spec
+# Rewards Box — Component Spec
 
 Dec 8, 2026 · @Jess Rodier
 
-(Originally "Pencil Drop Box". Renamed to Loyalty Box; see the Decisions log at the end for everything decided during the build.)
+(Originally "Pencil Drop Box". Renamed to Loyalty Box, then to Rewards Box; see the Decisions log at the end for everything decided during the build.)
 
 ## Overview
 
-Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own width (the height follows the SVG's aspect ratio); a 20 px wide navy pencil is the built-in fallback, and the demo settings drop 30 px work boots and 30 px orange BRUNT badges. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
+Build a self-contained browser component: a full-width, 400 px tall box that objects drop into from the top center, hit the floor, tumble, and build up into a natural mound. The objects are any SVG images you list in the JSON settings, each with its own width (the height follows the SVG's aspect ratio); a 20 px wide navy pencil is the built-in fallback, and the demo settings drop 30 px smiley faces and 30 px work boots. JSON also controls the count (0 to 4,000), drop pacing, depth layers, and whether the cursor can deflect falling objects.
 
 The finished build must run by opening `index.html` through a local static server (e.g. `npx serve .`) with no build step and no framework.
 
@@ -39,9 +39,9 @@ loyalty-box/
   settings-form.js  # editable settings panel built from data/settings.json
   assets/
     pencil.svg      # fallback object (navy, 20 px wide → 20 × 5) when no images are set or none load
+    smiley.svg      # smiley face, 30 px wide (30 × 30) in the demo settings
     boot.svg        # tan work boot with an orange sole tab, 30 px wide (30 × 21) in the demo settings
-    smiley.svg      # smiley face (not in the demo settings)
-    brunt-badge.svg # BRUNT badge shape, solid orange, no text; 30 px wide (30 × 18.7) in the demo settings
+    confetti.svg    # solid orange BRUNT badge shape, no text (not in the demo settings)
   data/settings.json
   SPEC.md           # this file
   CLAUDE.md         # working notes for Claude
@@ -65,7 +65,7 @@ The JSON file is the settings object. Only `count` is required; any other key ov
   "count": 500,
   "boxWidth": "auto",
   "boxHeight": 400,
-  "images": ["assets/boot.svg", "assets/brunt-badge.svg"],
+  "images": ["assets/smiley.svg", "assets/boot.svg"],
   "imageSizes": [30, 30],
   "depthLayers": 3,
   "spawnY": 0,
@@ -135,7 +135,7 @@ This is the shipped `data/settings.json`. `seed` is left out so each page load i
 
 - Out-of-range values clamp to the range and log one console warning each. Non-numeric values fall back to the default with a warning.
 - Missing or malformed JSON: show an inline error message inside the box, no crash.
-- Expose `window.loyaltyBox.load(settings)` so the same object can be passed in directly instead of fetched, and `window.loyaltyBox.replay(newSeed)` (same as the Replay button: reruns with the settings panel's current values).
+- Expose `window.rewardsBox.load(settings)` so the same object can be passed in directly instead of fetched, and `window.rewardsBox.replay(newSeed)` (same as the Replay button: reruns with the settings panel's current values).
 - Validation warnings (clamped values, images that failed to load, capacity) are also listed under the settings panel, not just in the console.
 
 ## Physics and animation
@@ -180,7 +180,7 @@ The box behaves as if it has a little depth, so up to `depthLayers` pencils (def
 - Pencils collide only with pencils in their own layer, via Rapier collision groups. Every pencil still hits the floor, walls, and cursor.
 - Result: piles overlap and interleave visually, so pencils look like they rest partly on and between each other instead of forming one flat 2D stack.
 - Draw order is back layer first, front layer last, so overlaps read correctly. No size change, blur, or shading by layer; it must look flat.
-- Capacity multiplies by the layer count. With the demo images (30 × 21 boot at 630 px², 30 × 18.7 badge at 561 px²) and 3 layers, a 1,000 px wide box holds roughly 1,200 (about 600 at 500 px wide); the capacity notice warns when the count is higher.
+- Capacity multiplies by the layer count. With the demo images (30 × 30 smiley at 900 px², 30 × 21 boot at 630 px²) and 3 layers, a 1,000 px wide box holds roughly 940 (about 470 at 500 px wide, so 500 points shows the capacity notice on narrow screens); the capacity notice warns when the count is higher.
 - `depthLayers: 1` gives a pure 2D pile.
 
 **Collision group bits**
@@ -256,7 +256,7 @@ When `interactive` is true, the pointer acts as an invisible round bumper that f
 
 ## Performance and box capacity
 
-Object widths come straight from `imageSizes` and heights from each SVG's aspect ratio; nothing else auto-scales. With the demo images (30 px boot, 30 px badge) and 3 depth layers, a 1,000 px wide box holds roughly 1,200 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
+Object widths come straight from `imageSizes` and heights from each SVG's aspect ratio; nothing else auto-scales. With the demo images (30 px smiley, 30 px boot) and 3 depth layers, a 1,000 px wide box holds roughly 940 objects before the mound reaches the rim. A mound tops out sooner than a level pile, so treat the estimate as generous.
 
 **Capacity estimate**
 
@@ -264,7 +264,7 @@ Object widths come straight from `imageSizes` and heights from each SVG's aspect
 capacity \approx \frac{0.6 \cdot boxWidth \cdot boxHeight \cdot depthLayers}{average(width \cdot height)}
 ```
 
-0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: the demo boot (630 px²) and badge (561 px²) average about 595 px², so a 1,000 × 400 box with 3 layers holds roughly 1,200.
+0.6 is a rough packing factor; the average is over the image types (a plain mean, since the count splits evenly). At startup, compute this and log one warning if `count` exceeds it. Example: the demo smiley (900 px²) and boot (630 px²) average 765 px², so a 1,000 × 400 box with 3 layers holds roughly 940.
 
 **Overflow behavior**
 
@@ -297,9 +297,9 @@ Each entry in `images` is an SVG drawn at its `imageSizes` width; the height is 
 - **Draw order:** back depth layer first, front last; within a layer, spawn order.
 - **Fallback asset:** `assets/pencil.svg`, a pencil (pink eraser, silver ferrule, navy blue body, wood cone, graphite tip), 20 px wide → 20 × 5 px (4:1 viewBox, 40 × 10). Used when no `images` are set or none load; not in the demo settings.
 - **Boot:** `assets/boot.svg`, a simple side view of a BRUNT wedge work boot (tan leather, dark laces and eyelets, brown welt, cream wedge sole with a 15 × 6 orange tab; 160 × 112 viewBox), 30 px wide → 30 × 21 in the demo. Its collider is the rounded bounding box.
-- **Smiley:** `assets/smiley.svg`, a yellow smiley face (square). Available, not in the demo settings.
-- **BRUNT badge:** `assets/brunt-badge.svg`, the BRUNT logo badge as one solid orange shape (no wordmark, no ® mark; 1080 × 672 viewBox), 30 px wide → 30 × 18.7 in the demo.
-- **Available images hint:** `IMAGE_OPTIONS` in `config.js` lists every SVG in `assets/`; the settings panel shows it under the Images field. Add new assets there.
+- **Smiley:** `assets/smiley.svg`, a yellow smiley face (square), 30 px wide → 30 × 30 in the demo.
+- **Confetti:** `assets/confetti.svg` (was `brunt-badge.svg`), the BRUNT logo badge as one solid orange shape (no wordmark, no ® mark; 1080 × 672 viewBox). Available, not in the demo settings; 30 px wide → 30 × 18.7.
+- **Image options:** `IMAGE_OPTIONS` in `config.js` lists every SVG in `assets/` with the width it starts at when ticked (smiley, boot, confetti 30; pencil 20). The settings panel shows one checkbox per option. Add new assets there.
 - **Box:** white background, no top or side borders, a 3 px navy bottom border as the floor, `overflow: hidden`. See Page layout.
 
 ## Config and edge cases
@@ -319,11 +319,12 @@ Each entry in `images` is an SVG drawn at its `imageSizes` width; the height is 
 
 The page is a single column with `1rem` padding on the body.
 
-1. **Heading:** "Loyalty Rewards" as an `<h2>` above the box, bold and navy. The page `<title>` matches.
+1. **Heading:** "Rewards" as an `<h2>` above the box, bold and navy. The page `<title>` matches.
 2. **Box:** spans 100% of the page width (inside the padding) via `boxWidth: "auto"`, 400 px tall. No top or side borders, only the navy floor line; the top corners are slightly rounded.
 3. **Points bar:** under the box. Large, bold navy label that counts up as objects drop ("120 Points"), ending at the total ("500 Points"; "1 Point" when singular). Replay button on the right (shift-click for a new random drop).
 4. **Settings panel:** a card below with one field for every key in `data/settings.json`, built by `settings-form.js`:
-   - Numbers get number inputs, `true`/`false` gets a toggle switch, lists get comma-separated text (`images`: URLs, with the available asset paths listed under the field; `imageSizes`: widths like `10, 20`), anything else gets plain text (`boxWidth` takes `auto` or a number).
+   - Numbers get number inputs, `true`/`false` gets a toggle switch, lists get comma-separated text, `images` and `imageSizes` share one image picker (below), anything else gets plain text (`boxWidth` takes `auto` or a number).
+   - **Image picker:** `images` and `imageSizes` show as one Images field: a row per `IMAGE_OPTIONS` entry (plus any other URL the JSON lists) with a checkbox, a thumbnail, the name (from the file name) and a px width box. Rows the JSON lists start ticked with its widths; the rest start unticked at their option width, with the width box disabled. Replay sends the ticked images (JSON order first, then newly ticked ones) and their widths. Ticking none falls back to the default pencil with a notice.
    - Each field has a friendly label and a short hint. Keys without a friendly label use the key name.
    - Edited fields are highlighted and marked "edited". The Reset button shows how many fields changed ("Reset 3 changes") and restores the JSON values.
    - Replay (the main button, the panel's "Replay with these settings" button, or Enter in any field) reruns the drop with the panel's values and the current seed. A cleared field falls back to the `config.js` default.
@@ -353,8 +354,8 @@ Status 2026-12-08: checked in Chrome on the dev machine (live page plus headless
 
 Each has a default in place, so the build can start without answers.
 
-1. **Embedding:** standalone page only, or also a drop-in `<loyalty-box>` web component for other sites? *Current default: standalone page only.*
-2. **Data source:** always a local `data/settings.json`, or will settings come from an API URL later? *Current default: local file, plus `window.loyaltyBox.load(settings)` for passing settings in from code.*
+1. **Embedding:** standalone page only, or also a drop-in `<rewards-box>` web component for other sites? *Current default: standalone page only.*
+2. **Data source:** always a local `data/settings.json`, or will settings come from an API URL later? *Current default: local file, plus `window.rewardsBox.load(settings)` for passing settings in from code.*
 
 ## Decisions log
 
@@ -389,3 +390,7 @@ Newest last. Every decision or feature change gets a line here.
 - **2026-12-09** The Images field's hint lists every available asset path (`IMAGE_OPTIONS` in `config.js`).
 - **2026-12-09** Added `assets/boot.svg`, a simple BRUNT work boot with the orange sole tab. It replaces the smiley in the default drop at 16 px wide (boot + badge); the smiley stays available. Capacity with the defaults is now roughly 2,100.
 - **2026-12-09** Boot's orange sole tab enlarged (9.5 × 3.5 → 15 × 6 in its viewBox). Default widths are now **30** for both the boot and the badge. Capacity with the defaults drops to roughly 1,200 in a 1,000 px wide box (about 600 at 500 px), so 500 points still fit on normal screens.
+- **2026-12-16** Images are now picked with checkboxes: one row per available image with its own width box, replacing the comma-separated Images and Image widths fields. The JSON keeps `images` + `imageSizes`.
+- **2026-12-16** `assets/brunt-badge.svg` renamed to `assets/confetti.svg`.
+- **2026-12-16** Default drop is the smiley and the boot, both 30 px wide. Capacity is roughly 940 in a 1,000 px wide box (about 470 at 500 px).
+- **2026-12-16** "Loyalty" renamed to "Rewards": project name Rewards Box, heading and page title "Rewards" (not "Rewards Rewards"), global `window.rewardsBox`, console prefix `[rewards-box]`, launch config `rewards-box`. The folder `loyalty-box/` and the GitHub repo keep their names.
